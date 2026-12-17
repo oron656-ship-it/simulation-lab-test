@@ -125,6 +125,7 @@
     properties.innerHTML =
       '<div class="object-properties-header"><strong>מאפייני אובייקט</strong><button type="button" id="close-object-properties" aria-label="סגור מאפיינים">✕</button></div>' +
       '<p id="selected-object-name">לא נבחר אובייקט</p>' +
+      '<button type="button" id="delete-selected-component" style="display:block;width:100%;margin:8px 0 12px;padding:13px;border:1px solid #d45b63;border-radius:10px;background:#7b252d;color:#fff;font-weight:700;font-size:15px">מחק רכיב נבחר</button>' +
       '<div class="transform-grid">' +
       '<label>מיקום X <input data-position="x" type="number" step="0.1"></label>' +
       '<label>מיקום Y <input data-position="y" type="number" step="0.1"></label>' +
@@ -144,7 +145,7 @@
       '</div><p id="manual-transform-status">גרור את הידית הצבעונית המתאימה על הרכיב.</p>' +
       '<strong class="properties-section-title">מידות הרכיב</strong><div id="component-dimensions" class="transform-grid"></div>' +
       '<p id="object-properties-hint">בחר רכיב בסצנה כדי לערוך את מיקומו ואת מידותיו.</p>' +
-      '<button type="button" id="delete-selected-component">מחק רכיב</button>';
+      '';
     workspace.appendChild(properties);
 
     const navButtons = Array.from(document.querySelectorAll("#bottom-nav button"));
@@ -705,6 +706,7 @@
     function updateProperties() {
       if (!selected) return;
       nameLabel.textContent = selected.userData.displayName || "רכיב";
+      deleteButton.textContent = "מחק " + (selected.userData.displayName || "רכיב");
       properties.querySelector('[data-position="x"]').value = selected.position.x.toFixed(2);
       properties.querySelector('[data-position="y"]').value = selected.position.y.toFixed(2);
       properties.querySelector('[data-position="z"]').value = selected.position.z.toFixed(2);
@@ -744,10 +746,12 @@
     function deleteSelectedComponent() {
       if (!selected || !selected.userData.componentId) return;
       const object = selected;
+      const objectName = object.userData.displayName || "הרכיב";
+      if (!window.confirm("האם למחוק את " + objectName + " מהסצנה?")) return;
       selectObject(null);
       sceneApi.scene.remove(object);
       disposeComponent(object);
-      status.textContent = (object.userData.displayName || "הרכיב") + " נמחק מהסצנה.";
+      status.textContent = objectName + " נמחק מהסצנה.";
       showLibrary(true);
       scheduleSave();
     }
