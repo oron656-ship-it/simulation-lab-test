@@ -432,7 +432,8 @@
         if (!selected) return;
         const direction = button.getAttribute("data-move");
         const axis = direction.charAt(0) === "x" ? "x" : "z";
-        selected.position[axis] += direction.endsWith("+") ? -manualStep : manualStep;
+        const stepDirection = axis === "z" ? (direction.endsWith("+") ? 1 : -1) : (direction.endsWith("+") ? -1 : 1);
+        selected.position[axis] += stepDirection * manualStep;
         applyManualChange("המיקום עודכן.");
       });
     });
