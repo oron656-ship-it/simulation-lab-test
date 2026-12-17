@@ -471,7 +471,7 @@
       if (!selected) return;
       gizmo = new THREE.Group();
       ["x", "y", "z"].forEach(function (axis) {
-        const direction = new THREE.Vector3(axis === "x" ? 1 : 0, axis === "y" ? 1 : 0, axis === "z" ? 1 : 0);
+        const direction = new THREE.Vector3(axis === "x" ? 1 : 0, axis === "y" ? 1 : 0, axis === "z" ? -1 : 0);
         const color = axisColors[axis];
         const line = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 1, 8), new THREE.MeshBasicMaterial({ color: color, depthTest: false }));
         line.position.copy(direction).multiplyScalar(0.52);
@@ -576,11 +576,12 @@
         });
         if (handleHit) {
           const data = handleHit.object.userData;
-          const axisVector = new THREE.Vector3(data.axis === "x" ? 1 : 0, data.axis === "y" ? 1 : 0, data.axis === "z" ? 1 : 0);
+          const axisVector = new THREE.Vector3(data.axis === "x" ? 1 : 0, data.axis === "y" ? 1 : 0, data.axis === "z" ? -1 : 0);
           dragState = {
             pointerId: event.pointerId, mode: data.mode, axis: data.axis,
             startX: event.clientX, startY: event.clientY,
             startValue: data.mode === "move" ? selected.position[data.axis] : selected.scale[data.axis],
+            axisSign: data.axis === "z" ? -1 : 1,
             screenAxis: projectedAxis(axisVector)
           };
         }
@@ -623,7 +624,7 @@
         const distance = sceneApi.camera.position.distanceTo(selected.position);
         const worldPerPixel = (2 * Math.tan(THREE.MathUtils.degToRad(sceneApi.camera.fov / 2)) * distance) / Math.max(1, rect.height);
         if (dragState.mode === "move") {
-          selected.position[dragState.axis] = THREE.MathUtils.clamp(dragState.startValue + pixels * worldPerPixel, -50, 50);
+          selected.position[dragState.axis] = THREE.MathUtils.clamp(dragState.startValue + pixels * worldPerPixel * dragState.axisSign, -50, 50);
         } else {
           selected.scale[dragState.axis] = THREE.MathUtils.clamp(dragState.startValue + pixels * worldPerPixel, 0.08, 20);
           updateDimensionReadout();
