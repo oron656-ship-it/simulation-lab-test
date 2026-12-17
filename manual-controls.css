@@ -195,3 +195,12 @@
     bottom: calc(76px + env(safe-area-inset-bottom, 0px) + min(48vh, 260px) + 16px) !important;
   }
 }
+
+
+/* Primary actions live in the manual control dock; the old properties panel is disabled. */
+#workspace #object-properties { display: none !important; }
+.manual-dock-actions { display:flex; flex-direction:column; gap:6px; margin:0 0 8px; }
+.manual-dock-actions .manual-transform-space { display:grid; grid-template-columns:1fr 1fr; gap:6px; }
+.manual-dock-actions .manual-transform-space button { min-height:36px; font-size:14px; }
+#manual-control-dock .manual-delete-button { min-height:40px; width:100%; border:1px solid #d45b63; border-radius:10px; background:#7b252d; color:#fff; font-weight:700; font-size:14px; }
+#manual-control-dock .manual-delete-button:active { background:#922e37; }
