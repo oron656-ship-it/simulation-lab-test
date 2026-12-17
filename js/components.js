@@ -300,7 +300,7 @@
             snapToggle.textContent = snapEnabled ? "הצמדה פעילה" : "הצמדה כבויה";
           }
           if (Number.isFinite(data.editor.manualStep) && data.editor.manualStep > 0) {
-            manualStep = data.editor.manualStep;
+            manualStep = Math.max(0.25, data.editor.manualStep);
             controlDock.querySelectorAll("[data-step]").forEach(function (button) {
               button.setAttribute("aria-pressed", String(Number(button.dataset.step) === manualStep));
             });
@@ -351,7 +351,7 @@
           '<strong>הזזה</strong><div class="manual-dpad">' +
             '<button type="button" data-move="z-" aria-label="קדימה">▲</button>' +
             '<button type="button" data-move="x-" aria-label="שמאלה">◀</button>' +
-            '<button type="button" data-move="center" aria-label="מרכז">◎</button>' +
+            '' +
             '<button type="button" data-move="x+" aria-label="ימינה">▶</button>' +
             '<button type="button" data-move="z+" aria-label="אחורה">▼</button>' +
           '</div>' +
@@ -360,13 +360,13 @@
         '<div class="manual-dock-right">' +
           '<div class="manual-control-group"><strong>סיבוב</strong><div class="manual-button-row"><button type="button" data-rotate="-15">↶</button><button type="button" data-rotate="15">↷</button></div></div>' +
           '<div class="manual-control-group"><strong>גובה (Y)</strong><div class="manual-button-row"><button type="button" data-height="1">▲</button><output id="manual-height-value">0.00</output><button type="button" data-height="-1">▼</button></div></div>' +
-          '<div class="manual-control-group"><strong>דיוק תנועה</strong><div class="manual-button-row manual-precision"><button type="button" data-step="0.01">1 ס"מ</button><button type="button" data-step="0.05" aria-pressed="true">5 ס"מ</button><button type="button" data-step="0.1">10 ס"מ</button></div></div>' +
+          '<div class="manual-control-group"><strong>דיוק תנועה</strong><div class="manual-button-row manual-precision"><button type="button" data-step="0.25" aria-pressed="true">25 ס"מ</button><button type="button" data-step="0.5">50 ס"מ</button><button type="button" data-step="1">1 מטר</button></div></div>' +
           '<p id="manual-dock-status" role="status">בחר רכיב כדי להתחיל לערוך.</p>' +
         '</div>' +
       '</div>';
     workspace.appendChild(controlDock);
     deleteButton = controlDock.querySelector("#delete-selected-component");
-    let manualStep = 0.05;
+    let manualStep = 0.25;
     const selectedName = controlDock.querySelector("#manual-selected-name");
     const heightValue = controlDock.querySelector("#manual-height-value");
     const scaleRange = controlDock.querySelector("#manual-scale-range");
@@ -431,12 +431,8 @@
       button.addEventListener("click", function () {
         if (!selected) return;
         const direction = button.getAttribute("data-move");
-        if (direction === "center") {
-          selected.position.x = 0; selected.position.z = 0;
-        } else {
-          const axis = direction.charAt(0) === "x" ? "x" : "z";
-          selected.position[axis] += direction.endsWith("+") ? manualStep : -manualStep;
-        }
+        const axis = direction.charAt(0) === "x" ? "x" : "z";
+        selected.position[axis] += direction.endsWith("+") ? -manualStep : manualStep;
         applyManualChange("המיקום עודכן.");
       });
     });
