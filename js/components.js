@@ -125,7 +125,6 @@
     properties.innerHTML =
       '<div class="object-properties-header"><strong>מאפייני אובייקט</strong><button type="button" id="close-object-properties" aria-label="סגור מאפיינים">✕</button></div>' +
       '<p id="selected-object-name">לא נבחר אובייקט</p>' +
-      '<button type="button" id="delete-selected-component" style="display:block;width:100%;margin:8px 0 12px;padding:13px;border:1px solid #d45b63;border-radius:10px;background:#7b252d;color:#fff;font-weight:700;font-size:15px">מחק רכיב נבחר</button>' +
       '<div class="transform-grid">' +
       '<label>מיקום X <input data-position="x" type="number" step="0.1"></label>' +
       '<label>מיקום Y <input data-position="y" type="number" step="0.1"></label>' +
@@ -135,9 +134,6 @@
       '<div class="manual-transform-modes">' +
       '<button type="button" data-manual-mode="move" aria-pressed="true">↔ הזזה ידנית</button>' +
       '<button type="button" data-manual-mode="scale" aria-pressed="false">⤢ שינוי גודל ידני</button>' +
-      '</div><div class="manual-transform-space" aria-label="מערכת צירים">' +
-      '<button type="button" data-transform-space="local" aria-pressed="true">מקומי</button>' +
-      '<button type="button" data-transform-space="global" aria-pressed="false">גלובלי</button>' +
       '</div><div class="manual-axis-picker" aria-label="בחירת ציר">' +
       '<button type="button" data-manual-axis="x" aria-pressed="true">X</button>' +
       '<button type="button" data-manual-axis="y" aria-pressed="true">Y</button>' +
@@ -151,11 +147,10 @@
     const navButtons = Array.from(document.querySelectorAll("#bottom-nav button"));
     const componentsButton = navButtons.find(function (button) { return button.textContent.trim() === "רכיבים"; });
     const closeLibrary = panel.querySelector("#close-component-library");
-    const closeProperties = properties.querySelector("#close-object-properties");
     const status = panel.querySelector("#component-library-status");
     const nameLabel = properties.querySelector("#selected-object-name");
     const hint = properties.querySelector("#object-properties-hint");
-    const deleteButton = properties.querySelector("#delete-selected-component");
+    let deleteButton = null;
     const managerList = manager.querySelector("#component-manager-list");
     const managerStatus = manager.querySelector("#component-manager-status");
     const openManagerButton = panel.querySelector("#open-component-manager");
@@ -168,17 +163,6 @@
         manualStatus.textContent = manualMode === "move" ?
           "מצב הזזה: גרור כדור צבעוני לאורך הציר הרצוי." :
           "מצב שינוי גודל: גרור קובייה צבעונית בקצה הציר.";
-        scheduleSave();
-      });
-    });
-    properties.querySelectorAll("[data-transform-space]").forEach(function (button) {
-      button.addEventListener("click", function () {
-        transformSpace = button.getAttribute("data-transform-space");
-        properties.querySelectorAll("[data-transform-space]").forEach(function (item) {
-          item.setAttribute("aria-pressed", String(item === button));
-        });
-        updateGizmo();
-        manualStatus.textContent = transformSpace === "local" ? "צירים מקומיים: החצים מסתובבים יחד עם הרכיב." : "צירים גלובליים: החצים נשארים בכיווני העולם.";
         scheduleSave();
       });
     });
@@ -300,7 +284,7 @@
         if (data && data.editor) {
           if (data.editor.transformSpace === "local" || data.editor.transformSpace === "global") {
             transformSpace = data.editor.transformSpace;
-            properties.querySelectorAll("[data-transform-space]").forEach(function (button) {
+            controlDock.querySelectorAll("[data-transform-space]").forEach(function (button) {
               button.setAttribute("aria-pressed", String(button.getAttribute("data-transform-space") === transformSpace));
             });
           }
@@ -361,6 +345,7 @@
     controlDock.setAttribute("aria-label", "לוח שליטה ידנית");
     controlDock.innerHTML =
       '<div class="manual-dock-title"><strong>שליטה ידנית</strong><span id="manual-selected-name">רכיב נבחר</span><button type="button" id="snap-toggle" aria-pressed="true">הצמדה פעילה</button></div>' +
+      '<div class="manual-dock-actions"><button type="button" id="delete-selected-component" class="manual-delete-button">מחק רכיב נבחר</button><div class="manual-transform-space" aria-label="מערכת צירים"><button type="button" data-transform-space="local" aria-pressed="true">מקומי</button><button type="button" data-transform-space="global" aria-pressed="false">גלובלי</button></div></div>' +
       '<div class="manual-dock-layout">' +
         '<div class="manual-dock-left">' +
           '<strong>הזזה</strong><div class="manual-dpad">' +
@@ -380,6 +365,7 @@
         '</div>' +
       '</div>';
     workspace.appendChild(controlDock);
+    deleteButton = controlDock.querySelector("#delete-selected-component");
     let manualStep = 0.05;
     const selectedName = controlDock.querySelector("#manual-selected-name");
     const heightValue = controlDock.querySelector("#manual-height-value");
@@ -387,6 +373,18 @@
     const scaleValue = controlDock.querySelector("#manual-scale-value");
     const dockStatus = controlDock.querySelector("#manual-dock-status");
     const snapToggle = controlDock.querySelector("#snap-toggle");
+    controlDock.querySelectorAll("[data-transform-space]").forEach(function (button) {
+      button.addEventListener("click", function () {
+        transformSpace = button.getAttribute("data-transform-space");
+        controlDock.querySelectorAll("[data-transform-space]").forEach(function (item) {
+          item.setAttribute("aria-pressed", String(item.getAttribute("data-transform-space") === transformSpace));
+        });
+        updateGizmo();
+        dockStatus.textContent = transformSpace === "local" ? "מצב מקומי: הצירים מסתובבים יחד עם הרכיב." : "מצב גלובלי: הצירים נשארים בכיווני העולם.";
+        scheduleSave();
+      });
+    });
+
     snapToggle.addEventListener("click", function () {
       snapEnabled = !snapEnabled;
       snapToggle.setAttribute("aria-pressed", String(snapEnabled));
@@ -399,6 +397,10 @@
       if (!selected) { controlDock.hidden = true; return; }
       controlDock.hidden = false;
       selectedName.textContent = selected.userData.displayName || "רכיב";
+      deleteButton.textContent = "מחק " + (selected.userData.displayName || "רכיב");
+      controlDock.querySelectorAll("[data-transform-space]").forEach(function (button) {
+        button.setAttribute("aria-pressed", String(button.getAttribute("data-transform-space") === transformSpace));
+      });
       heightValue.textContent = selected.position.y.toFixed(2);
       const percent = Math.round(((selected.scale.x + selected.scale.y + selected.scale.z) / 3) * 100);
       scaleRange.value = String(Math.max(25, Math.min(300, percent)));
@@ -702,7 +704,7 @@
       panel.hidden = !show;
       if (componentsButton) componentsButton.setAttribute("aria-pressed", String(show));
     }
-    function showProperties(show) { properties.hidden = !show; }
+    function showProperties(show) { properties.hidden = true; }
     function updateProperties() {
       if (!selected) return;
       nameLabel.textContent = selected.userData.displayName || "רכיב";
@@ -863,7 +865,6 @@
 
     if (componentsButton) componentsButton.addEventListener("click", function () { showLibrary(panel.hidden); });
     closeLibrary.addEventListener("click", function () { showLibrary(false); });
-    closeProperties.addEventListener("click", function () { showProperties(false); });
 
     panel.querySelectorAll("[data-component]").forEach(function (button) {
       button.addEventListener("click", function () {
