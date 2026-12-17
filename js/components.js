@@ -121,6 +121,9 @@
       '<div class="manual-transform-modes">' +
       '<button type="button" data-manual-mode="move" aria-pressed="true">↔ הזזה ידנית</button>' +
       '<button type="button" data-manual-mode="scale" aria-pressed="false">⤢ שינוי גודל ידני</button>' +
+      '</div><div class="manual-transform-space" aria-label="מערכת צירים">' +
+      '<button type="button" data-transform-space="local" aria-pressed="true">מקומי</button>' +
+      '<button type="button" data-transform-space="global" aria-pressed="false">גלובלי</button>' +
       '</div><div class="manual-axis-picker" aria-label="בחירת ציר">' +
       '<button type="button" data-manual-axis="x" aria-pressed="true">X</button>' +
       '<button type="button" data-manual-axis="y" aria-pressed="true">Y</button>' +
@@ -151,6 +154,17 @@
         scheduleSave();
       });
     });
+    properties.querySelectorAll("[data-transform-space]").forEach(function (button) {
+      button.addEventListener("click", function () {
+        transformSpace = button.getAttribute("data-transform-space");
+        properties.querySelectorAll("[data-transform-space]").forEach(function (item) {
+          item.setAttribute("aria-pressed", String(item === button));
+        });
+        updateGizmo();
+        manualStatus.textContent = transformSpace === "local" ? "צירים מקומיים: החצים מסתובבים יחד עם הרכיב." : "צירים גלובליים: החצים נשארים בכיווני העולם.";
+        scheduleSave();
+      });
+    });
     properties.querySelectorAll("[data-manual-axis]").forEach(function (button) {
       button.addEventListener("click", function () {
         const axis = button.getAttribute("data-manual-axis");
@@ -170,6 +184,7 @@
     let pointerStart = null;
     let dragState = null;
     let manualMode = "move";
+    let transformSpace = "local";
     const STORAGE_PROJECT_ID = "simulation-lab-default-project";
     let storageReady = false;
     let saveTimer = null;
@@ -198,6 +213,7 @@
         view: typeof sceneApi.getViewState === "function" ? sceneApi.getViewState() : null,
         editor: {
           manualMode: manualMode,
+          transformSpace: transformSpace,
           snapEnabled: snapEnabled,
           manualStep: manualStep,
           activeAxes: Array.from(activeAxes)
@@ -265,6 +281,12 @@
           sceneApi.setViewState(data.view);
         }
         if (data && data.editor) {
+          if (data.editor.transformSpace === "local" || data.editor.transformSpace === "global") {
+            transformSpace = data.editor.transformSpace;
+            properties.querySelectorAll("[data-transform-space]").forEach(function (button) {
+              button.setAttribute("aria-pressed", String(button.getAttribute("data-transform-space") === transformSpace));
+            });
+          }
           if (data.editor.manualMode === "move" || data.editor.manualMode === "scale") {
             manualMode = data.editor.manualMode;
             properties.querySelectorAll("[data-manual-mode]").forEach(function (button) {
@@ -458,6 +480,7 @@
     }
     function updateGizmo() {
       if (!gizmo || !selected) return;
+      gizmo.quaternion.copy(transformSpace === "local" ? selected.quaternion : new THREE.Quaternion());
       const box = new THREE.Box3().setFromObject(selected);
       const size = box.getSize(new THREE.Vector3());
       const reach = Math.max(size.x, size.y, size.z) * 0.5 + 0.35;
@@ -577,12 +600,12 @@
         if (handleHit) {
           const data = handleHit.object.userData;
           const axisVector = new THREE.Vector3(data.axis === "x" ? 1 : 0, data.axis === "y" ? 1 : 0, data.axis === "z" ? -1 : 0);
+          if (transformSpace === "local") axisVector.applyQuaternion(selected.quaternion).normalize();
           dragState = {
             pointerId: event.pointerId, mode: data.mode, axis: data.axis,
             startX: event.clientX, startY: event.clientY,
-            startValue: data.mode === "move" ? selected.position[data.axis] : selected.scale[data.axis],
-            axisSign: data.axis === "z" ? -1 : 1,
-            screenAxis: projectedAxis(axisVector)
+            startPosition: selected.position.clone(), startValue: selected.scale[data.axis],
+            axisWorld: axisVector, screenAxis: projectedAxis(axisVector)
           };
         }
       }
@@ -624,7 +647,8 @@
         const distance = sceneApi.camera.position.distanceTo(selected.position);
         const worldPerPixel = (2 * Math.tan(THREE.MathUtils.degToRad(sceneApi.camera.fov / 2)) * distance) / Math.max(1, rect.height);
         if (dragState.mode === "move") {
-          selected.position[dragState.axis] = THREE.MathUtils.clamp(dragState.startValue + pixels * worldPerPixel * dragState.axisSign, -50, 50);
+          const nextPosition = dragState.startPosition.clone().addScaledVector(dragState.axisWorld, pixels * worldPerPixel);
+          selected.position.copy(nextPosition.clamp(new THREE.Vector3(-50, -50, -50), new THREE.Vector3(50, 50, 50)));
         } else {
           selected.scale[dragState.axis] = THREE.MathUtils.clamp(dragState.startValue + pixels * worldPerPixel, 0.08, 20);
           updateDimensionReadout();
