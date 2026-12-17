@@ -24,7 +24,6 @@
 }
 .manual-dpad [data-move="z-"] { grid-column:2; grid-row:1; }
 .manual-dpad [data-move="x-"] { grid-column:1; grid-row:2; }
-.manual-dpad [data-move="center"] { grid-column:2; grid-row:2; color:#55baff; }
 .manual-dpad [data-move="x+"] { grid-column:3; grid-row:2; }
 .manual-dpad [data-move="z+"] { grid-column:2; grid-row:3; }
 .manual-scale { flex-wrap:wrap; margin-top:10px; }
