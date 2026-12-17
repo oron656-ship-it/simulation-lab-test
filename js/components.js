@@ -94,7 +94,7 @@
     panel.setAttribute("aria-label", "ספריית רכיבים הנדסיים");
     panel.hidden = true;
     panel.innerHTML =
-      '<div class="component-library-header"><strong>ספריית רכיבים</strong><button type="button" id="close-component-library" aria-label="סגור ספרייה">✕</button></div>' +
+      '<div class="component-library-header"><strong>ספריית רכיבים</strong><button type="button" id="open-component-manager">ניהול רכיבים</button><button type="button" id="close-component-library" aria-label="סגור ספרייה">✕</button></div>' +
       '<p class="component-library-hint">בחר רכיב כדי להוסיף אותו למרחב התלת־ממדי.</p>' +
       '<div class="component-library-grid">' +
       CATALOG.map(function (item) {
@@ -103,6 +103,19 @@
           '<span><strong>' + item.name + '</strong><small>' + item.description + '</small></span></button>';
       }).join("") + '</div><p id="component-library-status" role="status">עדיין לא נוספו רכיבים.</p>';
     workspace.appendChild(panel);
+
+    const manager = document.createElement("section");
+    manager.id = "component-manager";
+    manager.dir = "rtl";
+    manager.hidden = true;
+    manager.setAttribute("aria-label", "ניהול רכיבים בסצנה");
+    manager.style.cssText = "position:absolute;z-index:30;top:calc(env(safe-area-inset-top) + 12px);right:12px;left:12px;max-height:65%;overflow:auto;padding:14px;border:1px solid #3b4b5d;border-radius:16px;background:rgba(14,20,28,.98);color:#e6edf3;touch-action:pan-y;";
+    manager.innerHTML = '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px"><strong>ניהול רכיבים</strong><button type="button" id="close-component-manager">סגור</button></div>' +
+      '<p style="margin:10px 0;color:#aebdca">בחר רכיב מהרשימה כדי לסמן אותו בסצנה, או מחק אותו כאן.</p>' +
+      '<div id="component-manager-list" style="display:grid;gap:8px"></div>' +
+      '<button type="button" id="delete-all-components" style="width:100%;margin-top:12px;padding:12px;border:1px solid #a94444;border-radius:10px;background:#4b2025;color:white">מחק את כל הרכיבים</button>' +
+      '<p id="component-manager-status" role="status" style="margin:8px 0 0"></p>';
+    workspace.appendChild(manager);
 
     const properties = document.createElement("section");
     properties.id = "object-properties";
@@ -142,6 +155,9 @@
     const nameLabel = properties.querySelector("#selected-object-name");
     const hint = properties.querySelector("#object-properties-hint");
     const deleteButton = properties.querySelector("#delete-selected-component");
+    const managerList = manager.querySelector("#component-manager-list");
+    const managerStatus = manager.querySelector("#component-manager-status");
+    const openManagerButton = panel.querySelector("#open-component-manager");
     properties.querySelectorAll("[data-manual-mode]").forEach(function (button) {
       button.addEventListener("click", function () {
         manualMode = button.getAttribute("data-manual-mode");
@@ -681,6 +697,7 @@
     canvas.addEventListener("pointercancel", onTransformUp, true);
 
     function showLibrary(show) {
+      if (show) manager.hidden = true;
       panel.hidden = !show;
       if (componentsButton) componentsButton.setAttribute("aria-pressed", String(show));
     }
@@ -737,6 +754,81 @@
 
     deleteButton.addEventListener("click", deleteSelectedComponent);
 
+    function getSceneComponents() {
+      const items = [];
+      sceneApi.scene.traverse(function (object) {
+        if (object.userData && object.userData.componentId && object.userData.componentType) items.push(object);
+      });
+      return items;
+    }
+
+    function refreshComponentManager() {
+      if (!managerList) return;
+      const items = getSceneComponents();
+      managerList.innerHTML = "";
+      if (!items.length) {
+        const empty = document.createElement("p");
+        empty.textContent = "אין רכיבים בסצנה כרגע.";
+        managerList.appendChild(empty);
+      }
+      items.forEach(function (object, index) {
+        const row = document.createElement("div");
+        row.style.cssText = "display:flex;align-items:center;gap:8px;padding:8px;border:1px solid #344454;border-radius:10px;background:#18232e;";
+        const choose = document.createElement("button");
+        choose.type = "button";
+        choose.textContent = (index + 1) + ". " + (object.userData.displayName || "רכיב");
+        choose.style.cssText = "flex:1;min-width:0;padding:10px;text-align:right;border:0;border-radius:8px;background:#263747;color:#fff;";
+        choose.addEventListener("click", function () {
+          selectObject(object);
+          manager.hidden = true;
+          managerStatus.textContent = "הרכיב נבחר בסצנה.";
+        });
+        const remove = document.createElement("button");
+        remove.type = "button";
+        remove.textContent = "מחק";
+        remove.setAttribute("aria-label", "מחק " + (object.userData.displayName || "רכיב"));
+        remove.style.cssText = "padding:10px;border:1px solid #a94444;border-radius:8px;background:#4b2025;color:white;";
+        remove.addEventListener("click", function () {
+          if (!window.confirm("למחוק את " + (object.userData.displayName || "הרכיב") + "?")) return;
+          if (selected === object) selectObject(null);
+          sceneApi.scene.remove(object);
+          disposeComponent(object);
+          scheduleSave();
+          refreshComponentManager();
+          managerStatus.textContent = "הרכיב נמחק.";
+        });
+        row.appendChild(choose);
+        row.appendChild(remove);
+        managerList.appendChild(row);
+      });
+      managerStatus.textContent = items.length + " רכיבים בסצנה.";
+    }
+
+    openManagerButton.addEventListener("click", function () {
+      showLibrary(false);
+      manager.hidden = false;
+      refreshComponentManager();
+    });
+    manager.querySelector("#close-component-manager").addEventListener("click", function () {
+      manager.hidden = true;
+    });
+    manager.querySelector("#delete-all-components").addEventListener("click", function () {
+      const items = getSceneComponents();
+      if (!items.length) {
+        managerStatus.textContent = "אין רכיבים למחיקה.";
+        return;
+      }
+      if (!window.confirm("למחוק את כל " + items.length + " הרכיבים מהסצנה? פעולה זו תישמר ולא ניתן לבטל אותה.")) return;
+      selectObject(null);
+      items.forEach(function (object) {
+        sceneApi.scene.remove(object);
+        disposeComponent(object);
+      });
+      scheduleSave();
+      refreshComponentManager();
+      managerStatus.textContent = "כל הרכיבים נמחקו מהסצנה.";
+    });
+
     function selectObject(object) {
       if (selectionBox) {
         sceneApi.scene.remove(selectionBox);
@@ -762,6 +854,7 @@
       refreshManualDock();
       showProperties(true);
       showLibrary(false);
+      refreshComponentManager();
     }
 
     if (componentsButton) componentsButton.addEventListener("click", function () { showLibrary(panel.hidden); });
@@ -779,6 +872,7 @@
         status.textContent = object.userData.displayName + " נוסף לסצנה.";
         selectObject(object);
         scheduleSave();
+        refreshComponentManager();
       });
     });
 
