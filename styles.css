@@ -1,0 +1,109 @@
+/* Simulation Lab — global layout and iPhone-safe styling */
+:root {
+  color-scheme: dark;
+  --bg: #0b0f14;
+  --text: #e6edf3;
+  --panel: rgba(20, 26, 34, 0.96);
+  --border: #2a3440;
+  --button: #1e2833;
+  --button-active: #24558a;
+}
+* { box-sizing: border-box; }
+html, body {
+  margin: 0; padding: 0; width: 100%; height: 100%;
+  overflow: hidden; overscroll-behavior: none;
+  position: fixed; inset: 0; touch-action: none;
+  background: var(--bg); color: var(--text);
+  font-family: system-ui, sans-serif;
+  -webkit-user-select: none; user-select: none;
+  -webkit-touch-callout: none;
+}
+#workspace { position: absolute; inset: 0; overflow: hidden; }
+#workspace canvas {
+  position: absolute; inset: 0; display: block;
+  width: 100%; height: 100%; z-index: 0;
+}
+#workspace h1 {
+  position: absolute; top: env(safe-area-inset-top);
+  left: 0; right: 0; margin: 0; padding: 12px 16px;
+  text-align: center; font-size: 1.2rem;
+  z-index: 1; pointer-events: none;
+}
+#bottom-nav {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 1000;
+  display: flex;
+  justify-content: space-around;
+  align-items: center;
+  gap: 4px;
+  background: var(--panel);
+  border-top: 1px solid var(--border);
+  padding: 8px 8px calc(8px + env(safe-area-inset-bottom, 0px));
+  padding-bottom: calc(8px + env(safe-area-inset-bottom, 0px));
+  transform: none;
+  -webkit-transform: none;
+  will-change: auto;
+}
+#bottom-nav button {
+  flex: 1; min-width: 0; margin: 0; padding: 10px 2px;
+  background: var(--button); color: var(--text);
+  border: 1px solid var(--border); border-radius: 10px;
+  font: inherit; font-size: 0.95rem; touch-action: manipulation;
+}
+#bottom-nav button[aria-pressed="true"] {
+  background: var(--button-active); border-color: #438bd4;
+}
+#rotation-toggle {
+  display: block !important; visibility: visible !important; opacity: 1 !important;
+  position: absolute; top: calc(env(safe-area-inset-top) + 64px);
+  left: 50%; transform: translateX(-50%); z-index: 6;
+  min-width: 132px; padding: 10px 16px;
+  border: 1px solid #438bd4; border-radius: 12px;
+  background: rgba(30, 40, 51, 0.96); color: var(--text);
+  font: inherit; font-size: 0.95rem;
+  touch-action: manipulation; pointer-events: auto;
+}
+#balance-toggle {
+  position: absolute; top: calc(env(safe-area-inset-top) + 116px);
+  left: 50%; transform: translateX(-50%); z-index: 6;
+  min-width: 132px; padding: 10px 16px;
+  border: 1px solid #4d;
+}
+
+
+/* Safari browser tab only: size the workspace to the visible viewport. */
+html.safari-browser-mode,
+html.safari-browser-mode body {
+  height: var(--safari-visible-height, 100dvh);
+}
+html.safari-browser-mode #workspace {
+  top: var(--safari-visible-top, 0px);
+  left: 0;
+  right: 0;
+  bottom: auto;
+  height: var(--safari-visible-height, 100dvh);
+  width: 100%;
+}
+html.safari-browser-mode #workspace canvas {
+  width: 100%;
+  height: 100%;
+}
+html.safari-browser-mode #bottom-nav {
+  position: fixed;
+  top: calc(var(--safari-visible-top, 0px) + var(--safari-visible-height, 100dvh) - 64px);
+  bottom: auto;
+  left: 0;
+  right: 0;
+  width: 100%;
+  max-width: 100%;
+}
+html.safari-browser-mode #bottom-nav button {
+  min-width: 0;
+  max-width: 25%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
