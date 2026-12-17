@@ -204,3 +204,20 @@
 .manual-dock-actions .manual-transform-space button { min-height:36px; font-size:14px; }
 #manual-control-dock .manual-delete-button { min-height:40px; width:100%; border:1px solid #d45b63; border-radius:10px; background:#7b252d; color:#fff; font-weight:700; font-size:14px; }
 #manual-control-dock .manual-delete-button:active { background:#922e37; }
+
+/* Prevent iOS Safari long-press text selection and magnifier on manual controls. */
+#manual-control-dock,
+#manual-control-dock * {
+  -webkit-user-select: none !important;
+  user-select: none !important;
+  -webkit-touch-callout: none !important;
+}
+#manual-control-dock button,
+#manual-control-dock button:focus,
+#manual-control-dock button:active {
+  -webkit-appearance: none;
+  appearance: none;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+  outline: none;
+}
