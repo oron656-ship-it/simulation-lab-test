@@ -239,6 +239,7 @@
     let transformSpace = "local";
     const STORAGE_PROJECT_ID = "simulation-lab-default-project";
     let storageReady = false;
+    let saveRequestedWhileLoading = false;
     let saveTimer = null;
     let saveQueue = Promise.resolve();
 
@@ -275,7 +276,11 @@
     }
 
     function persistNow() {
-      if (!storageReady || !window.SimulationStorage) return Promise.resolve(false);
+      if (!storageReady) {
+        saveRequestedWhileLoading = true;
+        return Promise.resolve(false);
+      }
+      if (!window.SimulationStorage) return Promise.resolve(false);
       if (saveTimer) {
         window.clearTimeout(saveTimer);
         saveTimer = null;
@@ -296,9 +301,18 @@
     }
 
     function scheduleSave() {
-      if (!storageReady) return;
+      if (!storageReady) {
+        saveRequestedWhileLoading = true;
+        return;
+      }
       if (saveTimer) window.clearTimeout(saveTimer);
       saveTimer = window.setTimeout(persistNow, 450);
+    }
+
+    function flushSaveRequestedWhileLoading() {
+      if (!saveRequestedWhileLoading) return;
+      saveRequestedWhileLoading = false;
+      persistNow();
     }
 
     async function restoreLocalProject() {
@@ -372,10 +386,12 @@
         }
         storageReady = true;
         status.textContent = data ? "הפרויקט המקומי נטען בהצלחה." : "השמירה המקומית מוכנה.";
+        flushSaveRequestedWhileLoading();
       } catch (error) {
         storageReady = true;
         status.textContent = "לא ניתן לטעון שמירה מקומית: " + (error.message || "שגיאה");
         console.error("Local project restore failed:", error);
+        flushSaveRequestedWhileLoading();
       }
     }
 
@@ -1080,7 +1096,8 @@
         status.textContent = object.userData.displayName + " נוסף למרכז אזור העבודה.";
         selectObject(object);
         if (typeof sceneApi.focusOn === "function") sceneApi.focusOn(object);
-        scheduleSave();
+        // Persist newly created components immediately instead of waiting for the debounce.
+        persistNow();
         refreshComponentManager();
       });
     });
