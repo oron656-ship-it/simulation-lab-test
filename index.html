@@ -11,41 +11,77 @@
   <title>מעבדת ההדמיות – בדיקה</title>
   <style>
     #error-panel {
-      display: none; position: fixed; z-index: 10000;
-      top: 12px; left: 12px; right: 12px; max-height: 45%;
-      overflow: auto; padding: 14px; border: 2px solid #ff5555;
-      border-radius: 12px; background: #250d12; color: #fff;
-      direction: rtl; text-align: right; white-space: pre-wrap;
-      overflow-wrap: anywhere; font: 14px/1.6 monospace;
+      display: none;
+      position: fixed;
+      z-index: 10000;
+      top: 12px;
+      left: 12px;
+      right: 12px;
+      max-height: 60%;
+      overflow: auto;
+      padding: 14px;
+      border: 2px solid #ff5555;
+      border-radius: 12px;
+      background: #250d12;
+      color: #fff;
+      direction: ltr;
+      text-align: left;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+      font: 12px/1.5 monospace;
     }
   </style>
   <script>
     (function () {
-      function showError(message) {
+      "use strict";
+
+      function showError(lines) {
         var panel = document.getElementById("error-panel");
         if (!panel) {
-          panel = document.createElement("div");
+          panel = document.createElement("pre");
           panel.id = "error-panel";
-          document.addEventListener("DOMContentLoaded", function () {
+          if (document.body) document.body.appendChild(panel);
+          else document.addEventListener("DOMContentLoaded", function () {
             document.body.appendChild(panel);
-            panel.style.display = "block";
           }, { once: true });
         }
-        panel.textContent = "שגיאה במעבדת ההדמיות\n" + message;
+        panel.textContent = "שגיאה במעבדת ההדמיות\\n" + lines.join("\\n");
         panel.style.display = "block";
-        if (document.body && panel.parentNode !== document.body) {
-          document.body.appendChild(panel);
-        }
       }
+
+      // Capture failed external script loads as well as runtime JavaScript errors.
       window.addEventListener("error", function (event) {
-        showError((event.message || "שגיאה לא מזוהה") +
-          "\nקובץ: " + (event.filename || "לא ידוע") +
-          "\nשורה: " + (event.lineno || "לא ידועה"));
-      });
+        var target = event.target;
+        if (target && target.tagName === "SCRIPT") {
+          showError([
+            "Script failed to load",
+            "file: " + (target.src || "unknown"),
+            "message: " + (event.message || "resource load error")
+          ]);
+          return;
+        }
+
+        var error = event.error;
+        showError([
+          "message: " + (event.message || "Unknown JavaScript error"),
+          "file: " + (event.filename || "unknown"),
+          "line: " + (event.lineno || "unknown") + ", column: " + (event.colno || "unknown"),
+          "stack: " + (error && error.stack ? error.stack : "No stack available")
+        ]);
+      }, true);
+
       window.addEventListener("unhandledrejection", function (event) {
-        showError("Promise: " + String(event.reason || "שגיאה לא מזוהה"));
+        var reason = event.reason;
+        showError([
+          "Unhandled promise rejection",
+          "reason: " + (reason && reason.message ? reason.message : String(reason)),
+          "stack: " + (reason && reason.stack ? reason.stack : "No stack available")
+        ]);
       });
-      window.SimulationError = showError;
+
+      window.SimulationError = function (message) {
+        showError([String(message)]);
+      };
     })();
   </script>
 </head>
@@ -56,15 +92,15 @@
     <button type="button" id="rotation-toggle" aria-label="עצור את סיבוב הקובייה" aria-pressed="false">עצור סיבוב</button>
     <button type="button" id="balance-toggle">איזון הקובייה</button>
   </main>
-    <nav id="bottom-nav" aria-label="ניווט ראשי">
-      <button type="button" aria-pressed="true">מודל</button>
-      <button type="button" aria-pressed="false">סימולציה</button>
-      <button type="button" aria-pressed="false">רכיבים</button>
-      <button type="button" aria-pressed="false">הגדרות</button>
-    </nav>
+  <nav id="bottom-nav" aria-label="ניווט ראשי">
+    <button type="button" aria-pressed="true">מודל</button>
+    <button type="button" aria-pressed="false">סימולציה</button>
+    <button type="button" aria-pressed="false">רכיבים</button>
+    <button type="button" aria-pressed="false">הגדרות</button>
+  </nav>
 
   <script src="js/viewport.js?v=safari-visible-layout-1"></script>
-  <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js?simulation-lab-cors=1" crossorigin="anonymous"></script>
   <script src="js/axes.js?v=axes-bidirectional-lines-6"></script>
   <script src="js/camera.js?v=component-framing-1"></script>
   <script src="js/scene.js?v=focus-components-2"></script>
