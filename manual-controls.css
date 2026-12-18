@@ -128,18 +128,23 @@
 }
 @media (orientation: landscape) {
   #manual-control-dock {
-    left: 12px !important;
+    left: 10px !important;
     right: auto !important;
-    bottom: calc(76px + env(safe-area-inset-bottom, 0px)) !important;
-    width: min(400px, 46vw) !important;
-    max-height: min(48vh, 260px) !important;
+    top: 10px !important;
+    bottom: calc(70px + env(safe-area-inset-bottom, 0px)) !important;
+    width: min(330px, 39vw) !important;
+    max-height: none !important;
+    height: auto !important;
+    overflow-y: auto !important;
     margin: 0 !important;
   }
+  .manual-dock-layout { grid-template-columns: 1fr !important; }
   #workspace #component-library {
-    left: 12px !important;
+    left: 10px !important;
     right: auto !important;
-    width: min(320px, 38vw) !important;
-    max-height: min(58vh, 310px) !important;
+    top: 10px !important;
+    width: min(300px, 36vw) !important;
+    max-height: calc(100% - 92px) !important;
   }
 }
 
