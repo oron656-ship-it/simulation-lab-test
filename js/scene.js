@@ -135,7 +135,6 @@
           cube.rotation.set(state.cubeRotation[0], state.cubeRotation[1], state.cubeRotation[2]);
         }
         if (typeof state.rotating === "boolean") rotating = state.rotating;
-        updateCamera();
         if (rotationButton) {
           rotationButton.textContent = rotating ? "עצור סיבוב" : "המשך סיבוב";
           rotationButton.setAttribute("aria-pressed", String(!rotating));
