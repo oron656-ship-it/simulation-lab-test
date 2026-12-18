@@ -401,7 +401,9 @@
       controlDock.querySelectorAll("[data-transform-space]").forEach(function (button) {
         button.setAttribute("aria-pressed", String(button.getAttribute("data-transform-space") === transformSpace));
       });
-      heightValue.textContent = selected.position.y.toFixed(2);
+      selected.updateMatrixWorld(true);
+      const selectedBounds = new THREE.Box3().setFromObject(selected);
+      heightValue.textContent = Math.max(0, selectedBounds.max.y - selectedBounds.min.y).toFixed(2);
       const percent = Math.round(((selected.scale.x + selected.scale.y + selected.scale.z) / 3) * 100);
       scaleRange.value = String(Math.max(25, Math.min(300, percent)));
       scaleValue.textContent = percent + "%";
@@ -440,8 +442,30 @@
     controlDock.querySelectorAll("[data-height]").forEach(function (button) {
       button.addEventListener("click", function () {
         if (!selected) return;
-        selected.position.y = THREE.MathUtils.clamp(selected.position.y + Number(button.dataset.height) * manualStep, -50, 50);
-        applyManualChange("הגובה עודכן.");
+
+        // Change the component's vertical size while keeping its base on the floor.
+        selected.updateMatrixWorld(true);
+        const beforeBounds = new THREE.Box3().setFromObject(selected);
+        const currentHeight = beforeBounds.max.y - beforeBounds.min.y;
+        const currentScaleY = Math.max(0.0001, Math.abs(selected.scale.y));
+        const baseHeight = currentHeight / currentScaleY;
+        if (!Number.isFinite(baseHeight) || baseHeight <= 0) return;
+
+        const direction = Number(button.dataset.height);
+        const nextScaleY = THREE.MathUtils.clamp(
+          selected.scale.y + (direction * manualStep / baseHeight),
+          0.05,
+          20
+        );
+        selected.scale.y = nextScaleY;
+
+        selected.updateMatrixWorld(true);
+        const afterBounds = new THREE.Box3().setFromObject(selected);
+        if (Number.isFinite(afterBounds.min.y)) {
+          selected.position.y -= afterBounds.min.y;
+        }
+
+        applyManualChange("גובה הרכיב עודכן; הבסיס נשאר צמוד לרצפה.");
       });
     });
     controlDock.querySelectorAll("[data-rotate]").forEach(function (button) {
