@@ -27,12 +27,28 @@
     }
 
     if (type === "tank") {
-      part(new THREE.CylinderGeometry(0.62, 0.62, 1.65, 40, 1, false), metal, 0, 0.95, 0);
-      part(new THREE.CylinderGeometry(0.62, 0.62, 0.08, 40), accent, 0, 1.79, 0);
-      part(new THREE.CylinderGeometry(0.62, 0.62, 0.08, 40), dark, 0, 0.11, 0);
-      // The tank is created without the lower support/stand.
-      // Its measured height includes only the tank body and end caps.
-      group.userData.dimensions = { diameter: 1.24, height: 1.76, unit: "m" };
+      // Elevated tank body with a visible support frame and two fluid outlets.
+      part(new THREE.CylinderGeometry(0.62, 0.62, 1.65, 40, 1, false), metal, 0, 1.30, 0);
+      part(new THREE.CylinderGeometry(0.62, 0.62, 0.08, 40), accent, 0, 2.14, 0);
+      part(new THREE.CylinderGeometry(0.62, 0.62, 0.08, 40), dark, 0, 0.46, 0);
+      // Four support legs and lower cross-braces keep clearance for a bottom pipe.
+      [[-0.43,-0.43],[0.43,-0.43],[-0.43,0.43],[0.43,0.43]].forEach(function (p) {
+        part(new THREE.BoxGeometry(0.09, 0.42, 0.09), dark, p[0], 0.22, p[1]);
+        part(new THREE.BoxGeometry(0.13, 0.05, 0.13), metal, p[0], 0.035, p[1]);
+      });
+      part(new THREE.BoxGeometry(1.02, 0.07, 0.08), dark, 0, 0.12, -0.43);
+      part(new THREE.BoxGeometry(1.02, 0.07, 0.08), dark, 0, 0.12, 0.43);
+      part(new THREE.BoxGeometry(0.08, 0.07, 0.86), dark, -0.43, 0.12, 0);
+      part(new THREE.BoxGeometry(0.08, 0.07, 0.86), dark, 0.43, 0.12, 0);
+      // Side outlet: neck, flange and dark open bore, oriented along +X.
+      part(new THREE.CylinderGeometry(0.105, 0.105, 0.24, 24), metal, 0.70, 1.02, 0).rotation.z = Math.PI / 2;
+      part(new THREE.CylinderGeometry(0.17, 0.17, 0.075, 24), accent, 0.84, 1.02, 0).rotation.z = Math.PI / 2;
+      part(new THREE.CylinderGeometry(0.075, 0.075, 0.012, 24), dark, 0.882, 1.02, 0).rotation.z = Math.PI / 2;
+      // Bottom outlet: vertical neck, flange and visible bore.
+      part(new THREE.CylinderGeometry(0.105, 0.105, 0.22, 24), metal, 0, 0.32, 0);
+      part(new THREE.CylinderGeometry(0.17, 0.17, 0.075, 24), accent, 0, 0.205, 0);
+      part(new THREE.CylinderGeometry(0.075, 0.075, 0.012, 24), dark, 0, 0.162, 0);
+      group.userData.dimensions = { diameter: 1.24, height: 2.18, unit: "m" };
     } else if (type === "pipe") {
       part(new THREE.CylinderGeometry(0.13, 0.13, 2, 24), metal, 0, 0.18, 0).rotation.z = Math.PI / 2;
       [-0.88, 0.88].forEach(function (x) {
@@ -65,13 +81,31 @@
 
     // Fluid connection points are local-space positions in meters.
     const snapPoints = {
-      tank: [{ x: 0, y: 0.07, z: 0, dx: 0, dy: -1, dz: 0, kind: "fluid" }],
+      tank: [
+        { x: 0.925, y: 1.02, z: 0, dx: 1, dy: 0, dz: 0, kind: "fluid" },
+        { x: 0, y: 0.155, z: 0, dx: 0, dy: -1, dz: 0, kind: "fluid" }
+      ],
       pipe: [{ x: -1.04, y: 0.18, z: 0, dx: -1, dy: 0, dz: 0, kind: "fluid" }, { x: 1.04, y: 0.18, z: 0, dx: 1, dy: 0, dz: 0, kind: "fluid" }],
       valve: [{ x: -0.4, y: 0.18, z: 0, dx: -1, dy: 0, dz: 0, kind: "fluid" }, { x: 0.4, y: 0.18, z: 0, dx: 1, dy: 0, dz: 0, kind: "fluid" }],
       pump: [{ x: -1.05, y: 0.35, z: 0, dx: -1, dy: 0, dz: 0, kind: "fluid" }, { x: 0.82, y: 0.35, z: 0, dx: 1, dy: 0, dz: 0, kind: "fluid" }]
     };
     group.userData.snapPoints = (snapPoints[type] || []).map(function (point) {
       return Object.assign({}, point, { y: point.y - floorOffset });
+    });
+    // Every component exposes the same connector-port contract to the shared solver.
+    group.userData.connectorPorts = group.userData.snapPoints.map(function (point, index) {
+      return {
+        id: type + "-fluid-" + index,
+        system: point.kind || "fluid",
+        interfaceType: "generic-fluid",
+        nominalDiameter: null,
+        sizeVerified: false,
+        gender: "neutral",
+        position: [point.x, point.y, point.z],
+        axis: [point.dx, point.dy, point.dz],
+        engagementDepth: 0,
+        visibleInterface: true
+      };
     });
 
     group.userData.displayName = CATALOG.find(function (item) { return item.id === type; }).name;
@@ -211,6 +245,7 @@
         dataVersion: 1,
         savedAt: new Date().toISOString(),
         components: components,
+        connections: window.SimulationConnectors ? window.SimulationConnectors.getConnections() : [],
         view: typeof sceneApi.getViewState === "function" ? sceneApi.getViewState() : null,
         editor: {
           manualMode: manualMode,
@@ -277,6 +312,9 @@
             enforceFloorClearance(object);
             count += 1;
           });
+        }
+        if (window.SimulationConnectors) {
+          window.SimulationConnectors.setConnections(data && data.connections, getSceneComponents());
         }
         if (data && data.view && typeof sceneApi.setViewState === "function") {
           sceneApi.setViewState(data.view);
@@ -359,7 +397,8 @@
         '</div>' +
         '<div class="manual-dock-right">' +
           '<div class="manual-control-group"><strong>סיבוב</strong><div class="manual-button-row"><button type="button" data-rotate="-15">↶</button><button type="button" data-rotate="15">↷</button></div></div>' +
-          '<div class="manual-control-group"><strong>גובה (Y)</strong><div class="manual-button-row"><button type="button" data-height="1">▲</button><output id="manual-height-value">0.00</output><button type="button" data-height="-1">▼</button></div></div>' +
+          '<div class="manual-control-group"><strong>גובה הרכיב (Y)</strong><div class="manual-button-row"><button type="button" data-height="1">▲</button><output id="manual-height-value">0.00</output><button type="button" data-height="-1">▼</button></div></div>' +
+          '<div class="manual-control-group"><strong>הרמה / הנמכה</strong><div class="manual-button-row"><button type="button" data-lift="1">⬆ הרם</button><button type="button" data-lift="-1">⬇ הורד</button></div></div>' +
           '<div class="manual-control-group"><strong>דיוק תנועה</strong><div class="manual-button-row manual-precision"><button type="button" data-step="0.25" aria-pressed="true">25 ס"מ</button><button type="button" data-step="0.5">50 ס"מ</button><button type="button" data-step="1">1 מטר</button></div></div>' +
           '<p id="manual-dock-status" role="status">בחר רכיב כדי להתחיל לערוך.</p>' +
         '</div>' +
@@ -419,6 +458,83 @@
       }
     }
 
+    // Conservative broad-phase collision guard. It may reject some clear arrangements,
+    // but it never reshapes components or silently forces an uncertain connection.
+    const COLLISION_OVERLAP_EPSILON = 0.002;
+
+    function getComponentMeshBounds(component) {
+      const bounds = [];
+      if (!component) return bounds;
+      component.updateMatrixWorld(true);
+      component.traverse(function (node) {
+        if (!node.isMesh || !node.visible || !node.geometry) return;
+        const box = new THREE.Box3().setFromObject(node);
+        if (!box.isEmpty() &&
+            Number.isFinite(box.min.x) && Number.isFinite(box.min.y) && Number.isFinite(box.min.z) &&
+            Number.isFinite(box.max.x) && Number.isFinite(box.max.y) && Number.isFinite(box.max.z)) {
+          bounds.push(box);
+        }
+      });
+      return bounds;
+    }
+
+    function boxesHaveMeaningfulOverlap(a, b) {
+      const overlapX = Math.min(a.max.x, b.max.x) - Math.max(a.min.x, b.min.x);
+      const overlapY = Math.min(a.max.y, b.max.y) - Math.max(a.min.y, b.min.y);
+      const overlapZ = Math.min(a.max.z, b.max.z) - Math.max(a.min.z, b.min.z);
+      return overlapX > COLLISION_OVERLAP_EPSILON &&
+        overlapY > COLLISION_OVERLAP_EPSILON &&
+        overlapZ > COLLISION_OVERLAP_EPSILON;
+    }
+
+    function hasExternalComponentCollision(movingComponent, allowedMatingComponent) {
+      if (!movingComponent) return true;
+      sceneApi.scene.updateMatrixWorld(true);
+      const movingBounds = getComponentMeshBounds(movingComponent);
+      if (!movingBounds.length) return true;
+
+      const otherComponents = getSceneComponents();
+      for (let i = 0; i < otherComponents.length; i += 1) {
+        const other = otherComponents[i];
+        if (other === movingComponent || other === allowedMatingComponent) continue;
+        const otherBounds = getComponentMeshBounds(other);
+        for (let a = 0; a < movingBounds.length; a += 1) {
+          for (let b = 0; b < otherBounds.length; b += 1) {
+            if (boxesHaveMeaningfulOverlap(movingBounds[a], otherBounds[b])) return true;
+          }
+        }
+      }
+      return false;
+    }
+
+    function captureComponentTransform(object) {
+      return {
+        position: object.position.clone(),
+        quaternion: object.quaternion.clone(),
+        scale: object.scale.clone()
+      };
+    }
+
+    function restoreComponentTransform(object, snapshot) {
+      if (!object || !snapshot) return;
+      object.position.copy(snapshot.position);
+      object.quaternion.copy(snapshot.quaternion);
+      object.scale.copy(snapshot.scale);
+      object.updateMatrixWorld(true);
+      enforceFloorClearance(object);
+    }
+
+    function isComponentConnected(object) {
+      return !!(object && window.SimulationConnectors &&
+        window.SimulationConnectors.isComponentConnected(object.userData.componentId));
+    }
+
+    function rejectConnectedEdit() {
+      manualStatus.textContent = "הרכיב מחובר למכלול. כדי לשמור על החיבורים, אי אפשר לשנות אותו בנפרד.";
+      dockStatus.textContent = manualStatus.textContent;
+      return false;
+    }
+
     function applyManualChange(message) {
       if (!selected) return;
       enforceFloorClearance(selected);
@@ -432,6 +548,7 @@
     controlDock.querySelectorAll("[data-move]").forEach(function (button) {
       button.addEventListener("click", function () {
         if (!selected) return;
+        if (isComponentConnected(selected)) return rejectConnectedEdit();
         const direction = button.getAttribute("data-move");
         const axis = direction.charAt(0) === "x" ? "x" : "z";
         const stepDirection = axis === "z" ? (direction.endsWith("+") ? 1 : -1) : (direction.endsWith("+") ? -1 : 1);
@@ -439,9 +556,19 @@
         applyManualChange("המיקום עודכן.");
       });
     });
+    controlDock.querySelectorAll("[data-lift]").forEach(function (button) {
+      button.addEventListener("click", function () {
+        if (!selected) return;
+        if (isComponentConnected(selected)) return rejectConnectedEdit();
+        const direction = Number(button.dataset.lift);
+        selected.position.y = THREE.MathUtils.clamp(selected.position.y + direction * manualStep, 0, 50);
+        applyManualChange(direction > 0 ? "הרכיב הורם בלי לשנות את מידותיו." : "הרכיב הונמך בלי לשנות את מידותיו.");
+      });
+    });
     controlDock.querySelectorAll("[data-height]").forEach(function (button) {
       button.addEventListener("click", function () {
         if (!selected) return;
+        if (isComponentConnected(selected)) return rejectConnectedEdit();
 
         // Change the component's vertical size while keeping its base on the floor.
         selected.updateMatrixWorld(true);
@@ -471,6 +598,7 @@
     controlDock.querySelectorAll("[data-rotate]").forEach(function (button) {
       button.addEventListener("click", function () {
         if (!selected) return;
+        if (isComponentConnected(selected)) return rejectConnectedEdit();
         selected.rotation.y += THREE.MathUtils.degToRad(Number(button.dataset.rotate));
         applyManualChange("הסיבוב עודכן.");
       });
@@ -488,6 +616,7 @@
     controlDock.querySelectorAll("[data-scale]").forEach(function (button) {
       button.addEventListener("click", function () {
         if (!selected) return;
+        if (isComponentConnected(selected)) return rejectConnectedEdit();
         const factor = button.dataset.scale === "up" ? 1.05 : 0.95;
         selected.scale.multiplyScalar(factor);
         updateDimensionReadout();
@@ -496,6 +625,7 @@
     });
     scaleRange.addEventListener("input", function () {
       if (!selected) return;
+      if (isComponentConnected(selected)) return rejectConnectedEdit();
       const target = Number(scaleRange.value) / 100;
       const current = (selected.scale.x + selected.scale.y + selected.scale.z) / 3;
       const factor = target / Math.max(0.001, current);
@@ -591,47 +721,59 @@
       return { x: dx / length, y: dy / length };
     }
 
-    function snapToNearestPort() {
-      if (!snapEnabled || !selected || !selected.userData.snapPoints) return false;
-      sceneApi.scene.updateMatrixWorld(true);
-      selected.updateMatrixWorld(true);
-      let best = null;
-      selected.userData.snapPoints.forEach(function (sourceLocal) {
-        const sourceWorld = new THREE.Vector3(sourceLocal.x, sourceLocal.y, sourceLocal.z);
+    function snapToNearestPort(alignOrientation) {
+      if (!snapEnabled || !selected || !window.SimulationConnectors) return false;
+      const match = window.SimulationConnectors.findBestMatch(
+        selected, sceneApi.scene, THREE, SNAP_DISTANCE
+      );
+      if (!match) return false;
+
+      if (alignOrientation) {
+        window.SimulationConnectors.alignToMatch(selected, match, THREE);
+      } else {
+        const sourceWorld = new THREE.Vector3().fromArray(match.sourcePort.position);
         selected.localToWorld(sourceWorld);
-        sceneApi.scene.traverse(function (candidate) {
-          if (candidate === selected || !candidate.userData || !candidate.userData.snapPoints) return;
-          candidate.updateMatrixWorld(true);
-          candidate.userData.snapPoints.forEach(function (targetLocal) {
-            if (sourceLocal.kind !== targetLocal.kind) return;
-            const sourceDirection = new THREE.Vector3(sourceLocal.dx, sourceLocal.dy, sourceLocal.dz).transformDirection(selected.matrixWorld);
-            const targetDirection = new THREE.Vector3(targetLocal.dx, targetLocal.dy, targetLocal.dz).transformDirection(candidate.matrixWorld);
-            if (sourceDirection.dot(targetDirection) > -0.85) return;
-            const targetWorld = new THREE.Vector3(targetLocal.x, targetLocal.y, targetLocal.z);
-            candidate.localToWorld(targetWorld);
-            const distance = sourceWorld.distanceTo(targetWorld);
-            if (distance <= SNAP_DISTANCE && (!best || distance < best.distance)) {
-              best = { distance: distance, delta: targetWorld.sub(sourceWorld) };
-            }
-          });
-        });
-      });
-      if (!best) return false;
-      selected.position.add(best.delta);
+        selected.position.add(match.targetPosition.clone().sub(sourceWorld));
+      }
       enforceFloorClearance(selected);
       return true;
     }
 
-    function finalizeSnapping() {
+    function finalizeSnapping(initialTransform) {
       if (!snapEnabled || !selected) return "הגרירה הסתיימה.";
-      if (snapToNearestPort()) return "הרכיב הוצמד לנקודת חיבור.";
+      const match = window.SimulationConnectors && window.SimulationConnectors.findBestMatch(
+        selected, sceneApi.scene, THREE, SNAP_DISTANCE
+      );
+      if (match && window.SimulationConnectors.alignToMatch(selected, match, THREE)) {
+        enforceFloorClearance(selected);
+        if (hasExternalComponentCollision(selected, match.candidate)) {
+          restoreComponentTransform(selected, initialTransform);
+          return "החיבור נדחה: קיים חשש להתנגשות ברכיב אחר. לא בוצע שינוי.";
+        }
+        if (window.SimulationConnectors.registerConnection(selected, match)) {
+          scheduleSave();
+          return "החיבור נבדק מול רכיבים אחרים, נרשם ונשמר.";
+        }
+        restoreComponentTransform(selected, initialTransform);
+        return "החיבור נדחה: נקודת החיבור כבר תפוסה.";
+      }
+
       selected.position.x = Math.round(selected.position.x / SNAP_GRID) * SNAP_GRID;
       selected.position.z = Math.round(selected.position.z / SNAP_GRID) * SNAP_GRID;
+      enforceFloorClearance(selected);
+      if (hasExternalComponentCollision(selected, null)) {
+        restoreComponentTransform(selected, initialTransform);
+        return "ההצמדה נדחתה: קיים חשש להתנגשות ברכיב אחר. הרכיב הוחזר למיקומו.";
+      }
       return "הרכיב הוצמד לרשת במרווח 25 ס״מ.";
     }
 
     function onTransformDown(event) {
       if (event.button !== undefined && event.button !== 0) return;
+      if (selected && isComponentConnected(selected)) {
+        rejectConnectedEdit();
+        return;
+      }
       const ray = makeRay(event);
       if (selected && gizmo) {
         const handleHit = ray.intersectObjects(gizmoHandles, false).find(function (item) {
@@ -666,6 +808,7 @@
         }
       }
       if (!dragState) return;
+      dragState.initialTransform = captureComponentTransform(selected);
       window.__simulationComponentDragging = true;
       pointerStart = null;
       try { canvas.setPointerCapture(event.pointerId); } catch (error) {}
@@ -705,9 +848,12 @@
     }
     function onTransformUp(event) {
       if (!dragState || dragState.pointerId !== event.pointerId) return;
-      const completedMode = dragState.mode;
+      const completedDrag = dragState;
+      const completedMode = completedDrag.mode;
       dragState = null;
-      const snapMessage = completedMode === "freeMove" || completedMode === "move" ? finalizeSnapping() : "שינוי הגודל הסתיים.";
+      const snapMessage = completedMode === "freeMove" || completedMode === "move"
+        ? finalizeSnapping(completedDrag.initialTransform)
+        : "שינוי הגודל הסתיים.";
       enforceFloorClearance(selected);
       window.__simulationComponentDragging = false;
       manualStatus.textContent = snapMessage;
@@ -772,6 +918,9 @@
       const objectName = object.userData.displayName || "הרכיב";
       if (!window.confirm("האם למחוק את " + objectName + " מהסצנה?")) return;
       selectObject(null);
+      if (window.SimulationConnectors) {
+        window.SimulationConnectors.removeComponentConnections(object.userData.componentId);
+      }
       sceneApi.scene.remove(object);
       disposeComponent(object);
       status.textContent = objectName + " נמחק מהסצנה.";
@@ -818,6 +967,9 @@
         remove.addEventListener("click", function () {
           if (!window.confirm("למחוק את " + (object.userData.displayName || "הרכיב") + "?")) return;
           if (selected === object) selectObject(null);
+          if (window.SimulationConnectors) {
+            window.SimulationConnectors.removeComponentConnections(object.userData.componentId);
+          }
           sceneApi.scene.remove(object);
           disposeComponent(object);
           scheduleSave();
@@ -847,6 +999,7 @@
       }
       if (!window.confirm("למחוק את כל " + items.length + " הרכיבים מהסצנה? פעולה זו תישמר ולא ניתן לבטל אותה.")) return;
       selectObject(null);
+      if (window.SimulationConnectors) window.SimulationConnectors.clearConnections();
       items.forEach(function (object) {
         sceneApi.scene.remove(object);
         disposeComponent(object);
@@ -879,6 +1032,9 @@
       sceneApi.scene.add(selectionBox);
       updateProperties();
       refreshManualDock();
+      if (isComponentConnected(selected)) {
+        manualStatus.textContent = "הרכיב מחובר למכלול; עריכה נפרדת נעולה כדי למנוע ניתוק.";
+      }
       showProperties(true);
       showLibrary(false);
       refreshComponentManager();
@@ -931,6 +1087,7 @@
     properties.querySelectorAll("[data-position]").forEach(function (input) {
       input.addEventListener("change", function () {
         if (!selected) return;
+        if (isComponentConnected(selected)) { rejectConnectedEdit(); updateProperties(); return; }
         const axis = input.getAttribute("data-position");
         const value = Number(input.value);
         if (!Number.isFinite(value)) return updateProperties();
@@ -943,6 +1100,7 @@
     });
     properties.querySelector('[data-rotation="y"]').addEventListener("change", function (event) {
       if (!selected) return;
+      if (isComponentConnected(selected)) { rejectConnectedEdit(); updateProperties(); return; }
       const value = Number(event.target.value);
       if (!Number.isFinite(value)) return updateProperties();
       selected.rotation.y = THREE.MathUtils.degToRad(value % 360);
@@ -953,6 +1111,7 @@
     properties.addEventListener("change", function (event) {
       const input = event.target.closest("[data-dimension]");
       if (!input || !selected) return;
+      if (isComponentConnected(selected)) { rejectConnectedEdit(); updateProperties(); return; }
       const key = input.getAttribute("data-dimension");
       const value = Number(input.value);
       const base = selected.userData.baseDimensions || {};
