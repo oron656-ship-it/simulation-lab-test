@@ -458,6 +458,72 @@
       }
     }
 
+    // Conservative broad-phase collision guard. It may reject some clear arrangements,
+    // but it never reshapes components or silently forces an uncertain connection.
+    const COLLISION_OVERLAP_EPSILON = 0.002;
+
+    function getComponentMeshBounds(component) {
+      const bounds = [];
+      if (!component) return bounds;
+      component.updateMatrixWorld(true);
+      component.traverse(function (node) {
+        if (!node.isMesh || !node.visible || !node.geometry) return;
+        const box = new THREE.Box3().setFromObject(node);
+        if (!box.isEmpty() &&
+            Number.isFinite(box.min.x) && Number.isFinite(box.min.y) && Number.isFinite(box.min.z) &&
+            Number.isFinite(box.max.x) && Number.isFinite(box.max.y) && Number.isFinite(box.max.z)) {
+          bounds.push(box);
+        }
+      });
+      return bounds;
+    }
+
+    function boxesHaveMeaningfulOverlap(a, b) {
+      const overlapX = Math.min(a.max.x, b.max.x) - Math.max(a.min.x, b.min.x);
+      const overlapY = Math.min(a.max.y, b.max.y) - Math.max(a.min.y, b.min.y);
+      const overlapZ = Math.min(a.max.z, b.max.z) - Math.max(a.min.z, b.min.z);
+      return overlapX > COLLISION_OVERLAP_EPSILON &&
+        overlapY > COLLISION_OVERLAP_EPSILON &&
+        overlapZ > COLLISION_OVERLAP_EPSILON;
+    }
+
+    function hasExternalComponentCollision(movingComponent, allowedMatingComponent) {
+      if (!movingComponent) return true;
+      sceneApi.scene.updateMatrixWorld(true);
+      const movingBounds = getComponentMeshBounds(movingComponent);
+      if (!movingBounds.length) return true;
+
+      const otherComponents = getSceneComponents();
+      for (let i = 0; i < otherComponents.length; i += 1) {
+        const other = otherComponents[i];
+        if (other === movingComponent || other === allowedMatingComponent) continue;
+        const otherBounds = getComponentMeshBounds(other);
+        for (let a = 0; a < movingBounds.length; a += 1) {
+          for (let b = 0; b < otherBounds.length; b += 1) {
+            if (boxesHaveMeaningfulOverlap(movingBounds[a], otherBounds[b])) return true;
+          }
+        }
+      }
+      return false;
+    }
+
+    function captureComponentTransform(object) {
+      return {
+        position: object.position.clone(),
+        quaternion: object.quaternion.clone(),
+        scale: object.scale.clone()
+      };
+    }
+
+    function restoreComponentTransform(object, snapshot) {
+      if (!object || !snapshot) return;
+      object.position.copy(snapshot.position);
+      object.quaternion.copy(snapshot.quaternion);
+      object.scale.copy(snapshot.scale);
+      object.updateMatrixWorld(true);
+      enforceFloorClearance(object);
+    }
+
     function isComponentConnected(object) {
       return !!(object && window.SimulationConnectors &&
         window.SimulationConnectors.isComponentConnected(object.userData.componentId));
@@ -673,21 +739,32 @@
       return true;
     }
 
-    function finalizeSnapping() {
+    function finalizeSnapping(initialTransform) {
       if (!snapEnabled || !selected) return "הגרירה הסתיימה.";
       const match = window.SimulationConnectors && window.SimulationConnectors.findBestMatch(
         selected, sceneApi.scene, THREE, SNAP_DISTANCE
       );
       if (match && window.SimulationConnectors.alignToMatch(selected, match, THREE)) {
         enforceFloorClearance(selected);
+        if (hasExternalComponentCollision(selected, match.candidate)) {
+          restoreComponentTransform(selected, initialTransform);
+          return "החיבור נדחה: קיים חשש להתנגשות ברכיב אחר. לא בוצע שינוי.";
+        }
         if (window.SimulationConnectors.registerConnection(selected, match)) {
           scheduleSave();
-          return "החיבור נרשם ונשמר בפרויקט.";
+          return "החיבור נבדק מול רכיבים אחרים, נרשם ונשמר.";
         }
-        return "נקודת החיבור כבר תפוסה. לא נוצר חיבור כפול.";
+        restoreComponentTransform(selected, initialTransform);
+        return "החיבור נדחה: נקודת החיבור כבר תפוסה.";
       }
+
       selected.position.x = Math.round(selected.position.x / SNAP_GRID) * SNAP_GRID;
       selected.position.z = Math.round(selected.position.z / SNAP_GRID) * SNAP_GRID;
+      enforceFloorClearance(selected);
+      if (hasExternalComponentCollision(selected, null)) {
+        restoreComponentTransform(selected, initialTransform);
+        return "ההצמדה נדחתה: קיים חשש להתנגשות ברכיב אחר. הרכיב הוחזר למיקומו.";
+      }
       return "הרכיב הוצמד לרשת במרווח 25 ס״מ.";
     }
 
@@ -731,6 +808,7 @@
         }
       }
       if (!dragState) return;
+      dragState.initialTransform = captureComponentTransform(selected);
       window.__simulationComponentDragging = true;
       pointerStart = null;
       try { canvas.setPointerCapture(event.pointerId); } catch (error) {}
@@ -770,9 +848,12 @@
     }
     function onTransformUp(event) {
       if (!dragState || dragState.pointerId !== event.pointerId) return;
-      const completedMode = dragState.mode;
+      const completedDrag = dragState;
+      const completedMode = completedDrag.mode;
       dragState = null;
-      const snapMessage = completedMode === "freeMove" || completedMode === "move" ? finalizeSnapping() : "שינוי הגודל הסתיים.";
+      const snapMessage = completedMode === "freeMove" || completedMode === "move"
+        ? finalizeSnapping(completedDrag.initialTransform)
+        : "שינוי הגודל הסתיים.";
       enforceFloorClearance(selected);
       window.__simulationComponentDragging = false;
       manualStatus.textContent = snapMessage;
