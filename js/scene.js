@@ -79,6 +79,11 @@
     cube.position.y = 0.5;
     scene.add(cube);
 
+    // Scene animation state remains owned by the scene module.
+    let running = true;
+    let rotating = true;
+    let lastTime = 0;
+
     const rotationButton = document.getElementById("rotation-toggle");
     function onRotationClick() {
       rotating = !rotating;
