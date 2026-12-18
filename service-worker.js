@@ -1,7 +1,8 @@
 /* Offline application shell cache. Bump CACHE_VERSION when app assets change. */
 "use strict";
 
-const CACHE_VERSION = "simulation-lab-shell-v1";
+const CACHE_VERSION = "simulation-lab-shell-v2";
+const THREE_URL = "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js";
 const APP_SHELL = [
   "./",
   "./index.html",
@@ -19,13 +20,22 @@ const APP_SHELL = [
 ];
 
 self.addEventListener("install", function (event) {
-  event.waitUntil(
-    caches.open(CACHE_VERSION).then(function (cache) {
-      return cache.addAll(APP_SHELL);
-    }).then(function () {
-      return self.skipWaiting();
-    })
-  );
+  event.waitUntil((async function () {
+    const cache = await caches.open(CACHE_VERSION);
+
+    // Install the complete same-origin application shell before activating.
+    await cache.addAll(APP_SHELL);
+
+    // Three.js is a required runtime dependency. Cache its opaque CDN response
+    // during installation so a first offline launch can still load the engine.
+    const threeResponse = await fetch(new Request(THREE_URL, { mode: "no-cors" }));
+    if (!threeResponse || (threeResponse.type !== "opaque" && !threeResponse.ok)) {
+      throw new Error("Unable to cache the Three.js runtime.");
+    }
+    await cache.put(THREE_URL, threeResponse);
+
+    await self.skipWaiting();
+  })());
 });
 
 self.addEventListener("activate", function (event) {
@@ -52,11 +62,21 @@ self.addEventListener("fetch", function (event) {
   if (request.mode === "navigate") {
     event.respondWith(
       fetch(request).then(function (response) {
-        const copy = response.clone();
-        caches.open(CACHE_VERSION).then(function (cache) { cache.put("./index.html", copy); });
+        if (response && response.ok) {
+          const copy = response.clone();
+          caches.open(CACHE_VERSION).then(function (cache) {
+            cache.put(new URL("./index.html", self.registration.scope).href, copy);
+          });
+        }
         return response;
-      }).catch(function () {
-        return caches.match("./index.html");
+      }).catch(async function () {
+        const shellUrl = new URL("./index.html", self.registration.scope).href;
+        return (await caches.match(shellUrl)) ||
+          (await caches.match("./index.html")) ||
+          new Response("האפליקציה עדיין לא נשמרה לשימוש ללא אינטרנט. פתח אותה פעם אחת עם חיבור לאינטרנט.", {
+            status: 503,
+            headers: { "Content-Type": "text/plain; charset=utf-8" }
+          });
       })
     );
     return;
@@ -66,9 +86,11 @@ self.addEventListener("fetch", function (event) {
     caches.match(request).then(function (cached) {
       if (cached) return cached;
       return fetch(request).then(function (response) {
-        if (response && response.ok && (isSameOrigin || isThreeCDN)) {
+        if (response && (response.ok || response.type === "opaque")) {
           const copy = response.clone();
-          caches.open(CACHE_VERSION).then(function (cache) { cache.put(request, copy); });
+          caches.open(CACHE_VERSION).then(function (cache) {
+            cache.put(request, copy);
+          });
         }
         return response;
       });
