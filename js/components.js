@@ -92,6 +92,21 @@
     group.userData.snapPoints = (snapPoints[type] || []).map(function (point) {
       return Object.assign({}, point, { y: point.y - floorOffset });
     });
+    // Every component exposes the same connector-port contract to the shared solver.
+    const connectorSizes = { tank: 0.26, pipe: 0.26, valve: 0.26, pump: 0.26 };
+    group.userData.connectorPorts = group.userData.snapPoints.map(function (point, index) {
+      return {
+        id: type + "-fluid-" + index,
+        system: point.kind || "fluid",
+        interfaceType: "flanged",
+        nominalDiameter: connectorSizes[type] || 0.26,
+        gender: "neutral",
+        position: [point.x, point.y, point.z],
+        axis: [point.dx, point.dy, point.dz],
+        engagementDepth: 0,
+        visibleInterface: true
+      };
+    });
 
     group.userData.displayName = CATALOG.find(function (item) { return item.id === type; }).name;
     group.traverse(function (child) {
@@ -620,48 +635,26 @@
     }
 
     function snapToNearestPort(alignOrientation) {
-      if (!snapEnabled || !selected || !selected.userData.snapPoints) return false;
-      sceneApi.scene.updateMatrixWorld(true);
-      selected.updateMatrixWorld(true);
-      let best = null;
-      selected.userData.snapPoints.forEach(function (sourceLocal) {
-        const sourceWorld = new THREE.Vector3(sourceLocal.x, sourceLocal.y, sourceLocal.z);
-        selected.localToWorld(sourceWorld);
-        sceneApi.scene.traverse(function (candidate) {
-          if (candidate === selected || !candidate.userData || !candidate.userData.snapPoints) return;
-          candidate.updateMatrixWorld(true);
-          candidate.userData.snapPoints.forEach(function (targetLocal) {
-            if (sourceLocal.kind !== targetLocal.kind) return;
-            const sourceDirection = new THREE.Vector3(sourceLocal.dx, sourceLocal.dy, sourceLocal.dz).transformDirection(selected.matrixWorld);
-            const targetDirection = new THREE.Vector3(targetLocal.dx, targetLocal.dy, targetLocal.dz).transformDirection(candidate.matrixWorld);
-            // The final snap aligns connector axes, so candidates need not start parallel.
-            const targetWorld = new THREE.Vector3(targetLocal.x, targetLocal.y, targetLocal.z);
-            candidate.localToWorld(targetWorld);
-            const distance = sourceWorld.distanceTo(targetWorld);
-            if (distance <= SNAP_DISTANCE && (!best || distance < best.distance)) {
-              best = { distance: distance, sourceLocal: sourceLocal, sourceDirection: sourceDirection, targetWorld: targetWorld, targetDirection: targetDirection };
-            }
-          });
-        });
-      });
-      if (!best) return false;
+      if (!snapEnabled || !selected || !window.SimulationConnectors) return false;
+      const match = window.SimulationConnectors.findBestMatch(
+        selected, sceneApi.scene, THREE, SNAP_DISTANCE
+      );
+      if (!match) return false;
+
       if (alignOrientation) {
-        // Rotate the selected component so the connector axes face each other.
-        const desiredDirection = best.targetDirection.clone().negate().normalize();
-        const rotation = new THREE.Quaternion().setFromUnitVectors(best.sourceDirection.clone().normalize(), desiredDirection);
-        selected.quaternion.premultiply(rotation);
-        selected.updateMatrixWorld(true);
+        window.SimulationConnectors.alignToMatch(selected, match, THREE);
+      } else {
+        const sourceWorld = new THREE.Vector3().fromArray(match.sourcePort.position);
+        selected.localToWorld(sourceWorld);
+        selected.position.add(match.targetPosition.clone().sub(sourceWorld));
       }
-      const sourceWorld = new THREE.Vector3(best.sourceLocal.x, best.sourceLocal.y, best.sourceLocal.z);
-      selected.localToWorld(sourceWorld);
-      selected.position.add(best.targetWorld.sub(sourceWorld));
       enforceFloorClearance(selected);
       return true;
     }
 
     function finalizeSnapping() {
       if (!snapEnabled || !selected) return "הגרירה הסתיימה.";
-      if (snapToNearestPort(true)) return "הצינור הוצמד לפתח החיבור בכיוון ובמיקום הנכונים.";
+      if (snapToNearestPort(true)) return "הרכיב הוצמד לנקודת חיבור תואמת.";
       selected.position.x = Math.round(selected.position.x / SNAP_GRID) * SNAP_GRID;
       selected.position.z = Math.round(selected.position.z / SNAP_GRID) * SNAP_GRID;
       return "הרכיב הוצמד לרשת במרווח 25 ס״מ.";
