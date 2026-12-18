@@ -83,6 +83,8 @@
     let running = true;
     let rotating = true;
     let lastTime = 0;
+    let animationFrameId = 0;
+    let balanceResetTimer = 0;
 
     const rotationButton = document.getElementById("rotation-toggle");
     function onRotationClick() {
@@ -100,8 +102,10 @@
       cameraController.reset();
       if (balanceButton) {
         balanceButton.textContent = "הקובייה מאוזנת";
-        window.setTimeout(function () {
+        if (balanceResetTimer) window.clearTimeout(balanceResetTimer);
+        balanceResetTimer = window.setTimeout(function () {
           balanceButton.textContent = "איזון הקובייה";
+          balanceResetTimer = 0;
         }, 1200);
       }
     }
@@ -109,7 +113,7 @@
 
     function animate(time) {
       if (!running) return;
-      window.requestAnimationFrame(animate);
+      animationFrameId = window.requestAnimationFrame(animate);
       const delta = lastTime ? Math.min((time - lastTime) / 1000, 0.05) : 0;
       lastTime = time;
       if (rotating) {
@@ -119,7 +123,7 @@
       renderer.render(scene, camera);
     }
 
-    window.requestAnimationFrame(animate);
+    animationFrameId = window.requestAnimationFrame(animate);
 
     return {
       scene: scene,
@@ -147,11 +151,20 @@
       },
       dispose: function () {
         running = false;
+        if (animationFrameId) window.cancelAnimationFrame(animationFrameId);
+        animationFrameId = 0;
+        if (balanceResetTimer) window.clearTimeout(balanceResetTimer);
+        balanceResetTimer = 0;
         cameraController.dispose();
         if (rotationButton) rotationButton.removeEventListener("click", onRotationClick);
         if (balanceButton) balanceButton.removeEventListener("click", onBalanceClick);
         geometry.dispose();
         cubeMaterial.dispose();
+        floor.geometry.dispose();
+        floor.material.dispose();
+        if (grid.geometry) grid.geometry.dispose();
+        if (Array.isArray(grid.material)) grid.material.forEach(function (material) { material.dispose(); });
+        else if (grid.material) grid.material.dispose();
         axes.userData.dispose();
         renderer.dispose();
         if (canvas.parentNode === workspace) workspace.removeChild(canvas);
