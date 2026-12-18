@@ -129,6 +129,8 @@
       scene: scene,
       camera: camera,
       renderer: renderer,
+      focusOn: function (object) { cameraController.focusOn(object); },
+      getViewTarget: function () { return cameraController.getTarget(); },
       cube: cube,
       axes: axes,
       getViewState: function () {

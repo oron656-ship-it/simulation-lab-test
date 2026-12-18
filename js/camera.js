@@ -33,12 +33,27 @@
     }
 
     function resize() {
-      const width = Math.max(1, workspace.clientWidth);
-      const height = Math.max(1, workspace.clientHeight);
+      const rect = workspace.getBoundingClientRect();
+      const width = Math.max(1, Math.round(rect.width || workspace.clientWidth));
+      const height = Math.max(1, Math.round(rect.height || workspace.clientHeight));
       camera.aspect = width / height;
       camera.updateProjectionMatrix();
       renderer.setSize(width, height, false);
     }
+
+    let resizeFrame = 0;
+    function scheduleResize() {
+      if (resizeFrame) window.cancelAnimationFrame(resizeFrame);
+      resizeFrame = window.requestAnimationFrame(function () {
+        resizeFrame = 0;
+        resize();
+      });
+    }
+
+    const resizeObserver = typeof ResizeObserver === "function"
+      ? new ResizeObserver(scheduleResize)
+      : null;
+    if (resizeObserver) resizeObserver.observe(workspace);
 
     function onPointerDown(event) {
       pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
@@ -96,7 +111,22 @@
     canvas.addEventListener("pointermove", onPointerMove);
     canvas.addEventListener("pointerup", onPointerUp);
     canvas.addEventListener("pointercancel", onPointerUp);
-    window.addEventListener("resize", resize);
+    window.addEventListener("resize", scheduleResize);
+    window.addEventListener("orientationchange", scheduleResize);
+    if (window.visualViewport) {
+      window.visualViewport.addEventListener("resize", scheduleResize, { passive: true });
+    }
+
+    function focusOn(object) {
+      if (!object) return;
+      object.updateMatrixWorld(true);
+      const bounds = new THREE.Box3().setFromObject(object);
+      if (bounds.isEmpty()) return;
+      bounds.getCenter(target);
+      const sphere = bounds.getBoundingSphere(new THREE.Sphere());
+      radius = THREE.MathUtils.clamp(sphere.radius * 3.2, 2.8, 12);
+      updateCamera();
+    }
 
     function getViewState() {
       return {
@@ -132,11 +162,19 @@
     return {
       camera: camera,
       resize: resize,
+      focusOn: focusOn,
+      getTarget: function () { return target.clone(); },
       reset: reset,
       getViewState: getViewState,
       setViewState: setViewState,
       dispose: function () {
-        window.removeEventListener("resize", resize);
+        window.removeEventListener("resize", scheduleResize);
+        window.removeEventListener("orientationchange", scheduleResize);
+        if (window.visualViewport) {
+          window.visualViewport.removeEventListener("resize", scheduleResize);
+        }
+        if (resizeObserver) resizeObserver.disconnect();
+        if (resizeFrame) window.cancelAnimationFrame(resizeFrame);
         canvas.removeEventListener("pointerdown", onPointerDown);
         canvas.removeEventListener("pointermove", onPointerMove);
         canvas.removeEventListener("pointerup", onPointerUp);

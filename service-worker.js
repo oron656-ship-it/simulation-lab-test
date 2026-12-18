@@ -1,22 +1,22 @@
 /* Offline application shell cache. Bump CACHE_VERSION when app assets change. */
 "use strict";
 
-const CACHE_VERSION = "simulation-lab-shell-v4";
+const CACHE_VERSION = "simulation-lab-shell-v5";
 const THREE_URL = "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js";
 const APP_SHELL = [
   "./",
   "./index.html",
   "./manifest.json",
-  "./styles.css?v=safari-visible-layout-1",
-  "./manual-controls.css?v=forward-backward-1",
+  "./styles.css?v=orientation-layout-2",
+  "./manual-controls.css?v=orientation-layout-2",
   "./js/viewport.js?v=safari-visible-layout-1",
   "./js/axes.js?v=axes-bidirectional-lines-6",
-  "./js/camera.js?v=camera-module-1",
-  "./js/scene.js?v=camera-module-2",
+  "./js/camera.js?v=orientation-camera-2",
+  "./js/scene.js?v=focus-components-2",
   "./js/ui.js?v=rotation-9",
   "./js/storage.js?v=safari-idb-save-2",
   "./js/connectors.js?v=connector-graph-1",
-  "./js/components.js?v=connector-graph-1",
+  "./js/components.js?v=mobile-placement-connection-2",
   "./js/main.js?v=local-storage-autosave-1"
 ];
 

@@ -40,14 +40,28 @@
       part(new THREE.BoxGeometry(1.02, 0.07, 0.08), dark, 0, 0.12, 0.43);
       part(new THREE.BoxGeometry(0.08, 0.07, 0.86), dark, -0.43, 0.12, 0);
       part(new THREE.BoxGeometry(0.08, 0.07, 0.86), dark, 0.43, 0.12, 0);
-      // Side outlet: neck, flange and dark open bore, oriented along +X.
-      part(new THREE.CylinderGeometry(0.105, 0.105, 0.24, 24), metal, 0.70, 1.02, 0).rotation.z = Math.PI / 2;
-      part(new THREE.CylinderGeometry(0.17, 0.17, 0.075, 24), accent, 0.84, 1.02, 0).rotation.z = Math.PI / 2;
-      part(new THREE.CylinderGeometry(0.075, 0.075, 0.012, 24), dark, 0.882, 1.02, 0).rotation.z = Math.PI / 2;
-      // Bottom outlet: vertical neck, flange and visible bore.
-      part(new THREE.CylinderGeometry(0.105, 0.105, 0.22, 24), metal, 0, 0.32, 0);
-      part(new THREE.CylinderGeometry(0.17, 0.17, 0.075, 24), accent, 0, 0.205, 0);
-      part(new THREE.CylinderGeometry(0.075, 0.075, 0.012, 24), dark, 0, 0.162, 0);
+      // Four radial side outlets with visible necks, flanges and open bores.
+      [
+        { x: 1, z: 0, rz: Math.PI / 2 },
+        { x: -1, z: 0, rz: Math.PI / 2 },
+        { x: 0, z: 1, rx: Math.PI / 2 },
+        { x: 0, z: -1, rx: Math.PI / 2 }
+      ].forEach(function (port) {
+        const direction = new THREE.Vector3(port.x, 0, port.z);
+        const neck = part(new THREE.CylinderGeometry(0.105, 0.105, 0.24, 24),
+          metal, direction.x * 0.70, 1.02, direction.z * 0.70);
+        neck.rotation.set(port.rx || 0, 0, port.rz || 0);
+        const flange = part(new THREE.CylinderGeometry(0.17, 0.17, 0.075, 24),
+          accent, direction.x * 0.84, 1.02, direction.z * 0.84);
+        flange.rotation.set(port.rx || 0, 0, port.rz || 0);
+        const bore = part(new THREE.CylinderGeometry(0.075, 0.075, 0.012, 24),
+          dark, direction.x * 0.882, 1.02, direction.z * 0.882);
+        bore.rotation.set(port.rx || 0, 0, port.rz || 0);
+      });
+      // Bottom outlet extends visibly below the tank base and support frame.
+      part(new THREE.CylinderGeometry(0.105, 0.105, 0.34, 24), metal, 0, 0.25, 0);
+      part(new THREE.CylinderGeometry(0.17, 0.17, 0.075, 24), accent, 0, 0.065, 0);
+      part(new THREE.CylinderGeometry(0.075, 0.075, 0.012, 24), dark, 0, 0.022, 0);
       group.userData.dimensions = { diameter: 1.24, height: 2.18, unit: "m" };
     } else if (type === "pipe") {
       part(new THREE.CylinderGeometry(0.13, 0.13, 2, 24), metal, 0, 0.18, 0).rotation.z = Math.PI / 2;
@@ -83,7 +97,10 @@
     const snapPoints = {
       tank: [
         { x: 0.925, y: 1.02, z: 0, dx: 1, dy: 0, dz: 0, kind: "fluid" },
-        { x: 0, y: 0.155, z: 0, dx: 0, dy: -1, dz: 0, kind: "fluid" }
+        { x: -0.925, y: 1.02, z: 0, dx: -1, dy: 0, dz: 0, kind: "fluid" },
+        { x: 0, y: 1.02, z: 0.925, dx: 0, dy: 0, dz: 1, kind: "fluid" },
+        { x: 0, y: 1.02, z: -0.925, dx: 0, dy: 0, dz: -1, kind: "fluid" },
+        { x: 0, y: 0.022, z: 0, dx: 0, dy: -1, dz: 0, kind: "fluid" }
       ],
       pipe: [{ x: -1.04, y: 0.18, z: 0, dx: -1, dy: 0, dz: 0, kind: "fluid" }, { x: 1.04, y: 0.18, z: 0, dx: 1, dy: 0, dz: 0, kind: "fluid" }],
       valve: [{ x: -0.4, y: 0.18, z: 0, dx: -1, dy: 0, dz: 0, kind: "fluid" }, { x: 0.4, y: 0.18, z: 0, dx: 1, dy: 0, dz: 0, kind: "fluid" }],
@@ -369,7 +386,7 @@
     });
     let snapEnabled = true;
     const SNAP_GRID = 0.25;
-    const SNAP_DISTANCE = 0.45;
+    const SNAP_DISTANCE = 0.85;
     const activeAxes = new Set(["x", "y", "z"]);
     const manualStatus = properties.querySelector("#manual-transform-status");
     let gizmo = null;
@@ -397,8 +414,8 @@
         '</div>' +
         '<div class="manual-dock-right">' +
           '<div class="manual-control-group"><strong>סיבוב</strong><div class="manual-button-row"><button type="button" data-rotate="-15">↶</button><button type="button" data-rotate="15">↷</button></div></div>' +
-          '<div class="manual-control-group"><strong>גובה הרכיב (Y)</strong><div class="manual-button-row"><button type="button" data-height="1">▲</button><output id="manual-height-value">0.00</output><button type="button" data-height="-1">▼</button></div></div>' +
-          '<div class="manual-control-group"><strong>הרמה / הנמכה</strong><div class="manual-button-row"><button type="button" data-lift="1">⬆ הרם</button><button type="button" data-lift="-1">⬇ הורד</button></div></div>' +
+          '<div class="manual-control-group"><strong>הרמה / הנמכה של כל הרכיב</strong><div class="manual-button-row"><button type="button" data-lift="1">⬆ הרם</button><button type="button" data-lift="-1">⬇ הורד</button></div></div>' +
+          '<div class="manual-control-group"><strong>ממד הגובה (מידע בלבד)</strong><div class="manual-button-row"><output id="manual-height-value">0.00</output><span>לשינוי ממד השתמש במאפייני הרכיב</span></div></div>' +
           '<div class="manual-control-group"><strong>דיוק תנועה</strong><div class="manual-button-row manual-precision"><button type="button" data-step="0.25" aria-pressed="true">25 ס"מ</button><button type="button" data-step="0.5">50 ס"מ</button><button type="button" data-step="1">1 מטר</button></div></div>' +
           '<p id="manual-dock-status" role="status">בחר רכיב כדי להתחיל לערוך.</p>' +
         '</div>' +
@@ -1048,11 +1065,21 @@
         const type = button.getAttribute("data-component");
         const object = createComponent(type, window.THREE);
         count += 1;
-        object.position.set(((count - 1) % 3) * 1.9 - 1.9, 0, Math.floor((count - 1) / 3) * 1.9 - 1.9);
+        const viewTarget = typeof sceneApi.getViewTarget === "function"
+          ? sceneApi.getViewTarget()
+          : new THREE.Vector3(0, 0, 0);
+        const placementIndex = Math.max(0, count - 1);
+        const placementOffset = placementIndex === 0 ? 0 : 0.9 + ((placementIndex - 1) % 3) * 0.75;
+        object.position.set(
+          viewTarget.x + (placementIndex % 2 ? placementOffset : -placementOffset),
+          0,
+          viewTarget.z + (placementIndex % 2 ? -placementOffset : placementOffset)
+        );
         sceneApi.scene.add(object);
         enforceFloorClearance(object);
-        status.textContent = object.userData.displayName + " נוסף לסצנה.";
+        status.textContent = object.userData.displayName + " נוסף למרכז אזור העבודה.";
         selectObject(object);
+        if (typeof sceneApi.focusOn === "function") sceneApi.focusOn(object);
         scheduleSave();
         refreshComponentManager();
       });
