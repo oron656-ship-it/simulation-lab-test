@@ -27,12 +27,28 @@
     }
 
     if (type === "tank") {
-      part(new THREE.CylinderGeometry(0.62, 0.62, 1.65, 40, 1, false), metal, 0, 0.95, 0);
-      part(new THREE.CylinderGeometry(0.62, 0.62, 0.08, 40), accent, 0, 1.79, 0);
-      part(new THREE.CylinderGeometry(0.62, 0.62, 0.08, 40), dark, 0, 0.11, 0);
-      // The tank is created without the lower support/stand.
-      // Its measured height includes only the tank body and end caps.
-      group.userData.dimensions = { diameter: 1.24, height: 1.76, unit: "m" };
+      // Elevated tank body with a visible support frame and two fluid outlets.
+      part(new THREE.CylinderGeometry(0.62, 0.62, 1.65, 40, 1, false), metal, 0, 1.30, 0);
+      part(new THREE.CylinderGeometry(0.62, 0.62, 0.08, 40), accent, 0, 2.14, 0);
+      part(new THREE.CylinderGeometry(0.62, 0.62, 0.08, 40), dark, 0, 0.46, 0);
+      // Four support legs and lower cross-braces keep clearance for a bottom pipe.
+      [[-0.43,-0.43],[0.43,-0.43],[-0.43,0.43],[0.43,0.43]].forEach(function (p) {
+        part(new THREE.BoxGeometry(0.09, 0.42, 0.09), dark, p[0], 0.22, p[1]);
+        part(new THREE.BoxGeometry(0.13, 0.05, 0.13), metal, p[0], 0.035, p[1]);
+      });
+      part(new THREE.BoxGeometry(1.02, 0.07, 0.08), dark, 0, 0.12, -0.43);
+      part(new THREE.BoxGeometry(1.02, 0.07, 0.08), dark, 0, 0.12, 0.43);
+      part(new THREE.BoxGeometry(0.08, 0.07, 0.86), dark, -0.43, 0.12, 0);
+      part(new THREE.BoxGeometry(0.08, 0.07, 0.86), dark, 0.43, 0.12, 0);
+      // Side outlet: neck, flange and dark open bore, oriented along +X.
+      part(new THREE.CylinderGeometry(0.105, 0.105, 0.24, 24), metal, 0.70, 1.02, 0).rotation.z = Math.PI / 2;
+      part(new THREE.CylinderGeometry(0.17, 0.17, 0.075, 24), accent, 0.84, 1.02, 0).rotation.z = Math.PI / 2;
+      part(new THREE.CylinderGeometry(0.075, 0.075, 0.012, 24), dark, 0.882, 1.02, 0).rotation.z = Math.PI / 2;
+      // Bottom outlet: vertical neck, flange and visible bore.
+      part(new THREE.CylinderGeometry(0.105, 0.105, 0.22, 24), metal, 0, 0.32, 0);
+      part(new THREE.CylinderGeometry(0.17, 0.17, 0.075, 24), accent, 0, 0.205, 0);
+      part(new THREE.CylinderGeometry(0.075, 0.075, 0.012, 24), dark, 0, 0.162, 0);
+      group.userData.dimensions = { diameter: 1.24, height: 2.18, unit: "m" };
     } else if (type === "pipe") {
       part(new THREE.CylinderGeometry(0.13, 0.13, 2, 24), metal, 0, 0.18, 0).rotation.z = Math.PI / 2;
       [-0.88, 0.88].forEach(function (x) {
@@ -65,7 +81,10 @@
 
     // Fluid connection points are local-space positions in meters.
     const snapPoints = {
-      tank: [{ x: 0, y: 0.07, z: 0, dx: 0, dy: -1, dz: 0, kind: "fluid" }],
+      tank: [
+        { x: 0.925, y: 1.02, z: 0, dx: 1, dy: 0, dz: 0, kind: "fluid" },
+        { x: 0, y: 0.155, z: 0, dx: 0, dy: -1, dz: 0, kind: "fluid" }
+      ],
       pipe: [{ x: -1.04, y: 0.18, z: 0, dx: -1, dy: 0, dz: 0, kind: "fluid" }, { x: 1.04, y: 0.18, z: 0, dx: 1, dy: 0, dz: 0, kind: "fluid" }],
       valve: [{ x: -0.4, y: 0.18, z: 0, dx: -1, dy: 0, dz: 0, kind: "fluid" }, { x: 0.4, y: 0.18, z: 0, dx: 1, dy: 0, dz: 0, kind: "fluid" }],
       pump: [{ x: -1.05, y: 0.35, z: 0, dx: -1, dy: 0, dz: 0, kind: "fluid" }, { x: 0.82, y: 0.35, z: 0, dx: 1, dy: 0, dz: 0, kind: "fluid" }]
@@ -359,7 +378,8 @@
         '</div>' +
         '<div class="manual-dock-right">' +
           '<div class="manual-control-group"><strong>סיבוב</strong><div class="manual-button-row"><button type="button" data-rotate="-15">↶</button><button type="button" data-rotate="15">↷</button></div></div>' +
-          '<div class="manual-control-group"><strong>גובה (Y)</strong><div class="manual-button-row"><button type="button" data-height="1">▲</button><output id="manual-height-value">0.00</output><button type="button" data-height="-1">▼</button></div></div>' +
+          '<div class="manual-control-group"><strong>גובה הרכיב (Y)</strong><div class="manual-button-row"><button type="button" data-height="1">▲</button><output id="manual-height-value">0.00</output><button type="button" data-height="-1">▼</button></div></div>' +
+          '<div class="manual-control-group"><strong>הרמה / הנמכה</strong><div class="manual-button-row"><button type="button" data-lift="1">⬆ הרם</button><button type="button" data-lift="-1">⬇ הורד</button></div></div>' +
           '<div class="manual-control-group"><strong>דיוק תנועה</strong><div class="manual-button-row manual-precision"><button type="button" data-step="0.25" aria-pressed="true">25 ס"מ</button><button type="button" data-step="0.5">50 ס"מ</button><button type="button" data-step="1">1 מטר</button></div></div>' +
           '<p id="manual-dock-status" role="status">בחר רכיב כדי להתחיל לערוך.</p>' +
         '</div>' +
@@ -437,6 +457,14 @@
         const stepDirection = axis === "z" ? (direction.endsWith("+") ? 1 : -1) : (direction.endsWith("+") ? -1 : 1);
         selected.position[axis] += stepDirection * manualStep;
         applyManualChange("המיקום עודכן.");
+      });
+    });
+    controlDock.querySelectorAll("[data-lift]").forEach(function (button) {
+      button.addEventListener("click", function () {
+        if (!selected) return;
+        const direction = Number(button.dataset.lift);
+        selected.position.y = THREE.MathUtils.clamp(selected.position.y + direction * manualStep, 0, 50);
+        applyManualChange(direction > 0 ? "הרכיב הורם בלי לשנות את מידותיו." : "הרכיב הונמך בלי לשנות את מידותיו.");
       });
     });
     controlDock.querySelectorAll("[data-height]").forEach(function (button) {
@@ -591,7 +619,7 @@
       return { x: dx / length, y: dy / length };
     }
 
-    function snapToNearestPort() {
+    function snapToNearestPort(alignOrientation) {
       if (!snapEnabled || !selected || !selected.userData.snapPoints) return false;
       sceneApi.scene.updateMatrixWorld(true);
       selected.updateMatrixWorld(true);
@@ -611,20 +639,29 @@
             candidate.localToWorld(targetWorld);
             const distance = sourceWorld.distanceTo(targetWorld);
             if (distance <= SNAP_DISTANCE && (!best || distance < best.distance)) {
-              best = { distance: distance, delta: targetWorld.sub(sourceWorld) };
+              best = { distance: distance, sourceLocal: sourceLocal, sourceDirection: sourceDirection, targetWorld: targetWorld, targetDirection: targetDirection };
             }
           });
         });
       });
       if (!best) return false;
-      selected.position.add(best.delta);
+      if (alignOrientation) {
+        // Rotate the selected component so the connector axes face each other.
+        const desiredDirection = best.targetDirection.clone().negate().normalize();
+        const rotation = new THREE.Quaternion().setFromUnitVectors(best.sourceDirection.clone().normalize(), desiredDirection);
+        selected.quaternion.premultiply(rotation);
+        selected.updateMatrixWorld(true);
+      }
+      const sourceWorld = new THREE.Vector3(best.sourceLocal.x, best.sourceLocal.y, best.sourceLocal.z);
+      selected.localToWorld(sourceWorld);
+      selected.position.add(best.targetWorld.sub(sourceWorld));
       enforceFloorClearance(selected);
       return true;
     }
 
     function finalizeSnapping() {
       if (!snapEnabled || !selected) return "הגרירה הסתיימה.";
-      if (snapToNearestPort()) return "הרכיב הוצמד לנקודת חיבור.";
+      if (snapToNearestPort(true)) return "הצינור הוצמד לפתח החיבור בכיוון ובמיקום הנכונים.";
       selected.position.x = Math.round(selected.position.x / SNAP_GRID) * SNAP_GRID;
       selected.position.z = Math.round(selected.position.z / SNAP_GRID) * SNAP_GRID;
       return "הרכיב הוצמד לרשת במרווח 25 ס״מ.";
