@@ -80,39 +80,71 @@
     }
 
     const db = await openDatabase();
-    const transaction = db.transaction(
-      options.createVersion ? [PROJECTS_STORE, VERSIONS_STORE] : [PROJECTS_STORE],
-      "readwrite"
-    );
-    const done = transactionDone(transaction);
-    const projects = transaction.objectStore(PROJECTS_STORE);
-    const existing = await requestResult(projects.get(String(options.id)));
-    const now = new Date().toISOString();
-    const record = {
-      id: String(options.id),
-      name: String(options.name || (existing && existing.name) || "פרויקט ללא שם"),
-      data: options.data,
-      createdAt: existing ? existing.createdAt : now,
-      updatedAt: now,
-      schemaVersion: 1
-    };
+    return new Promise(function (resolve, reject) {
+      let transaction;
+      try {
+        transaction = db.transaction(
+          options.createVersion ? [PROJECTS_STORE, VERSIONS_STORE] : [PROJECTS_STORE],
+          "readwrite"
+        );
+      } catch (error) {
+        reject(error);
+        return;
+      }
 
-    projects.put(record);
+      const projects = transaction.objectStore(PROJECTS_STORE);
+      const getRequest = projects.get(String(options.id));
+      let savedRecord = null;
+      let requestError = null;
 
-    if (options.createVersion) {
-      transaction.objectStore(VERSIONS_STORE).put({
-        versionId: makeId("version"),
-        projectId: record.id,
-        projectName: record.name,
-        createdAt: now,
-        reason: String(options.reason || "manual"),
-        data: options.data,
-        schemaVersion: 1
-      });
-    }
+      getRequest.onsuccess = function () {
+        const existing = getRequest.result || null;
+        const now = new Date().toISOString();
+        savedRecord = {
+          id: String(options.id),
+          name: String(options.name || (existing && existing.name) || "פרויקט ללא שם"),
+          data: options.data,
+          createdAt: existing ? existing.createdAt : now,
+          updatedAt: now,
+          schemaVersion: 1
+        };
 
-    await done;
-    return { id: record.id, name: record.name, updatedAt: record.updatedAt };
+        // Queue every write synchronously inside the IndexedDB request callback.
+        // This avoids Safari/iOS auto-committing the transaction between awaits.
+        projects.put(savedRecord);
+
+        if (options.createVersion) {
+          transaction.objectStore(VERSIONS_STORE).put({
+            versionId: makeId("version"),
+            projectId: savedRecord.id,
+            projectName: savedRecord.name,
+            createdAt: now,
+            reason: String(options.reason || "manual"),
+            data: options.data,
+            schemaVersion: 1
+          });
+        }
+      };
+
+      getRequest.onerror = function () {
+        requestError = getRequest.error || new Error("לא ניתן לקרוא את הפרויקט לפני השמירה.");
+      };
+
+      transaction.oncomplete = function () {
+        if (requestError) {
+          reject(requestError);
+          return;
+        }
+        resolve({
+          id: savedRecord.id,
+          name: savedRecord.name,
+          updatedAt: savedRecord.updatedAt
+        });
+      };
+      transaction.onabort = transaction.onerror = function () {
+        reject(transaction.error || requestError || new Error("שמירת הנתונים נכשלה."));
+      };
+    });
   }
 
   async function loadProject(projectId) {
