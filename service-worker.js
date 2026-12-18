@@ -1,8 +1,8 @@
 /* Offline application shell cache. Bump CACHE_VERSION when app assets change. */
 "use strict";
 
-const CACHE_VERSION = "simulation-lab-shell-v6";
-const THREE_URL = "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js";
+const CACHE_VERSION = "simulation-lab-shell-v7-cors";
+const THREE_URL = "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js?simulation-lab-cors=1";
 const APP_SHELL = [
   "./",
   "./index.html",
@@ -27,11 +27,14 @@ self.addEventListener("install", function (event) {
     // Install the complete same-origin application shell before activating.
     await cache.addAll(APP_SHELL);
 
-    // Three.js is a required runtime dependency. Cache its opaque CDN response
-    // during installation so a first offline launch can still load the engine.
-    const threeResponse = await fetch(new Request(THREE_URL, { mode: "no-cors" }));
-    if (!threeResponse || (threeResponse.type !== "opaque" && !threeResponse.ok)) {
-      throw new Error("Unable to cache the Three.js runtime.");
+    // Fetch Three.js with CORS so the browser can expose runtime error details.
+    // The CORS-readable response is also safe to reuse for the crossorigin script tag.
+    const threeResponse = await fetch(new Request(THREE_URL, {
+      mode: "cors",
+      credentials: "omit"
+    }));
+    if (!threeResponse || !threeResponse.ok || threeResponse.type === "opaque") {
+      throw new Error("Unable to cache the CORS-readable Three.js runtime.");
     }
     await cache.put(THREE_URL, threeResponse);
 
