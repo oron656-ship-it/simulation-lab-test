@@ -634,7 +634,7 @@
             if (sourceLocal.kind !== targetLocal.kind) return;
             const sourceDirection = new THREE.Vector3(sourceLocal.dx, sourceLocal.dy, sourceLocal.dz).transformDirection(selected.matrixWorld);
             const targetDirection = new THREE.Vector3(targetLocal.dx, targetLocal.dy, targetLocal.dz).transformDirection(candidate.matrixWorld);
-            if (sourceDirection.dot(targetDirection) > -0.85) return;
+            // The final snap aligns connector axes, so candidates need not start parallel.
             const targetWorld = new THREE.Vector3(targetLocal.x, targetLocal.y, targetLocal.z);
             candidate.localToWorld(targetWorld);
             const distance = sourceWorld.distanceTo(targetWorld);
