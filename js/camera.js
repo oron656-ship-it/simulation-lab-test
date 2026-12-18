@@ -124,7 +124,7 @@
       if (bounds.isEmpty()) return;
       bounds.getCenter(target);
       const sphere = bounds.getBoundingSphere(new THREE.Sphere());
-      radius = Math.max(radius, sphere.radius * 2.8);
+      radius = THREE.MathUtils.clamp(sphere.radius * 3.2, 2.8, 12);
       updateCamera();
     }
 
