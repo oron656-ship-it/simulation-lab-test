@@ -197,42 +197,73 @@
 
   async function restoreVersion(projectId, versionId) {
     const db = await openDatabase();
-    const transaction = db.transaction([PROJECTS_STORE, VERSIONS_STORE], "readwrite");
-    const done = transactionDone(transaction);
-    const projects = transaction.objectStore(PROJECTS_STORE);
-    const versions = transaction.objectStore(VERSIONS_STORE);
-    const current = await requestResult(projects.get(String(projectId)));
-    const selectedVersion = await requestResult(versions.get(String(versionId)));
+    return new Promise(function (resolve, reject) {
+      let transaction;
+      let requestError = null;
+      let restored = null;
+      try {
+        transaction = db.transaction([PROJECTS_STORE, VERSIONS_STORE], "readwrite");
+      } catch (error) {
+        reject(error);
+        return;
+      }
 
-    if (!selectedVersion || selectedVersion.projectId !== String(projectId)) {
-      transaction.abort();
-      throw new Error("גרסת השחזור לא נמצאה בפרויקט המבוקש.");
-    }
+      const projects = transaction.objectStore(PROJECTS_STORE);
+      const versions = transaction.objectStore(VERSIONS_STORE);
+      const currentRequest = projects.get(String(projectId));
 
-    const now = new Date().toISOString();
-    if (current) {
-      versions.put({
-        versionId: makeId("version"),
-        projectId: current.id,
-        projectName: current.name,
-        createdAt: now,
-        reason: "before-restore",
-        data: current.data,
-        schemaVersion: current.schemaVersion || 1
-      });
-    }
+      currentRequest.onsuccess = function () {
+        const current = currentRequest.result || null;
+        const versionRequest = versions.get(String(versionId));
+        versionRequest.onsuccess = function () {
+          const selectedVersion = versionRequest.result;
+          if (!selectedVersion || selectedVersion.projectId !== String(projectId)) {
+            requestError = new Error("גרסת השחזור לא נמצאה בפרויקט המבוקש.");
+            transaction.abort();
+            return;
+          }
 
-    projects.put({
-      id: String(projectId),
-      name: selectedVersion.projectName || (current && current.name) || "פרויקט ללא שם",
-      data: selectedVersion.data,
-      createdAt: current ? current.createdAt : selectedVersion.createdAt,
-      updatedAt: now,
-      schemaVersion: selectedVersion.schemaVersion || 1
+          const now = new Date().toISOString();
+          if (current) {
+            versions.put({
+              versionId: makeId("version"),
+              projectId: current.id,
+              projectName: current.name,
+              createdAt: now,
+              reason: "before-restore",
+              data: current.data,
+              schemaVersion: current.schemaVersion || 1
+            });
+          }
+
+          projects.put({
+            id: String(projectId),
+            name: selectedVersion.projectName || (current && current.name) || "פרויקט ללא שם",
+            data: selectedVersion.data,
+            createdAt: current ? current.createdAt : selectedVersion.createdAt,
+            updatedAt: now,
+            schemaVersion: selectedVersion.schemaVersion || 1
+          });
+          restored = { id: String(projectId), updatedAt: now };
+        };
+        versionRequest.onerror = function () {
+          requestError = versionRequest.error || new Error("לא ניתן לקרוא את גרסת השחזור.");
+          try { transaction.abort(); } catch (error) {}
+        };
+      };
+      currentRequest.onerror = function () {
+        requestError = currentRequest.error || new Error("לא ניתן לקרוא את הפרויקט הנוכחי.");
+        try { transaction.abort(); } catch (error) {}
+      };
+
+      transaction.oncomplete = function () {
+        if (requestError) reject(requestError);
+        else resolve(restored);
+      };
+      transaction.onabort = transaction.onerror = function () {
+        reject(requestError || transaction.error || new Error("שחזור הגרסה נכשל."));
+      };
     });
-
-    await done;
-    return { id: String(projectId), updatedAt: now };
   }
 
   async function deleteProject(projectId) {
