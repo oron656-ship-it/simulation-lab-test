@@ -100,7 +100,7 @@
         { x: -0.925, y: 1.02, z: 0, dx: -1, dy: 0, dz: 0, kind: "fluid" },
         { x: 0, y: 1.02, z: 0.925, dx: 0, dy: 0, dz: 1, kind: "fluid" },
         { x: 0, y: 1.02, z: -0.925, dx: 0, dy: 0, dz: -1, kind: "fluid" },
-        { x: 0, y: 0.105, z: 0, dx: 0, dy: -1, dz: 0, kind: "fluid" }
+        { x: 0, y: 0.022, z: 0, dx: 0, dy: -1, dz: 0, kind: "fluid" }
       ],
       pipe: [{ x: -1.04, y: 0.18, z: 0, dx: -1, dy: 0, dz: 0, kind: "fluid" }, { x: 1.04, y: 0.18, z: 0, dx: 1, dy: 0, dz: 0, kind: "fluid" }],
       valve: [{ x: -0.4, y: 0.18, z: 0, dx: -1, dy: 0, dz: 0, kind: "fluid" }, { x: 0.4, y: 0.18, z: 0, dx: 1, dy: 0, dz: 0, kind: "fluid" }],
