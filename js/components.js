@@ -415,7 +415,7 @@
         '<div class="manual-dock-right">' +
           '<div class="manual-control-group"><strong>סיבוב</strong><div class="manual-button-row"><button type="button" data-rotate="-15">↶</button><button type="button" data-rotate="15">↷</button></div></div>' +
           '<div class="manual-control-group"><strong>הרמה / הנמכה של כל הרכיב</strong><div class="manual-button-row"><button type="button" data-lift="1">⬆ הרם</button><button type="button" data-lift="-1">⬇ הורד</button></div></div>' +
-          '<div class="manual-control-group"><strong>שינוי ממד הגובה בלבד</strong><div class="manual-button-row"><button type="button" data-height="1">הגדל גובה</button><output id="manual-height-value">0.00</output><button type="button" data-height="-1">הקטן גובה</button></div></div>' +
+          '<div class="manual-control-group"><strong>ממד הגובה (מידע בלבד)</strong><div class="manual-button-row"><output id="manual-height-value">0.00</output><span>לשינוי ממד השתמש במאפייני הרכיב</span></div></div>' +
           '<div class="manual-control-group"><strong>דיוק תנועה</strong><div class="manual-button-row manual-precision"><button type="button" data-step="0.25" aria-pressed="true">25 ס"מ</button><button type="button" data-step="0.5">50 ס"מ</button><button type="button" data-step="1">1 מטר</button></div></div>' +
           '<p id="manual-dock-status" role="status">בחר רכיב כדי להתחיל לערוך.</p>' +
         '</div>' +
