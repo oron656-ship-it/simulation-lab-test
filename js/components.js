@@ -93,13 +93,13 @@
       return Object.assign({}, point, { y: point.y - floorOffset });
     });
     // Every component exposes the same connector-port contract to the shared solver.
-    const connectorSizes = { tank: 0.26, pipe: 0.26, valve: 0.26, pump: 0.26 };
     group.userData.connectorPorts = group.userData.snapPoints.map(function (point, index) {
       return {
         id: type + "-fluid-" + index,
         system: point.kind || "fluid",
-        interfaceType: "flanged",
-        nominalDiameter: connectorSizes[type] || 0.26,
+        interfaceType: "generic-fluid",
+        nominalDiameter: null,
+        sizeVerified: false,
         gender: "neutral",
         position: [point.x, point.y, point.z],
         axis: [point.dx, point.dy, point.dz],
