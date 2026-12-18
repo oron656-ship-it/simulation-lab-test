@@ -245,6 +245,7 @@
         dataVersion: 1,
         savedAt: new Date().toISOString(),
         components: components,
+        connections: window.SimulationConnectors ? window.SimulationConnectors.getConnections() : [],
         view: typeof sceneApi.getViewState === "function" ? sceneApi.getViewState() : null,
         editor: {
           manualMode: manualMode,
@@ -311,6 +312,9 @@
             enforceFloorClearance(object);
             count += 1;
           });
+        }
+        if (window.SimulationConnectors) {
+          window.SimulationConnectors.setConnections(data && data.connections, getSceneComponents());
         }
         if (data && data.view && typeof sceneApi.setViewState === "function") {
           sceneApi.setViewState(data.view);
@@ -454,6 +458,17 @@
       }
     }
 
+    function isComponentConnected(object) {
+      return !!(object && window.SimulationConnectors &&
+        window.SimulationConnectors.isComponentConnected(object.userData.componentId));
+    }
+
+    function rejectConnectedEdit() {
+      manualStatus.textContent = "הרכיב מחובר למכלול. כדי לשמור על החיבורים, אי אפשר לשנות אותו בנפרד.";
+      dockStatus.textContent = manualStatus.textContent;
+      return false;
+    }
+
     function applyManualChange(message) {
       if (!selected) return;
       enforceFloorClearance(selected);
@@ -467,6 +482,7 @@
     controlDock.querySelectorAll("[data-move]").forEach(function (button) {
       button.addEventListener("click", function () {
         if (!selected) return;
+        if (isComponentConnected(selected)) return rejectConnectedEdit();
         const direction = button.getAttribute("data-move");
         const axis = direction.charAt(0) === "x" ? "x" : "z";
         const stepDirection = axis === "z" ? (direction.endsWith("+") ? 1 : -1) : (direction.endsWith("+") ? -1 : 1);
@@ -477,6 +493,7 @@
     controlDock.querySelectorAll("[data-lift]").forEach(function (button) {
       button.addEventListener("click", function () {
         if (!selected) return;
+        if (isComponentConnected(selected)) return rejectConnectedEdit();
         const direction = Number(button.dataset.lift);
         selected.position.y = THREE.MathUtils.clamp(selected.position.y + direction * manualStep, 0, 50);
         applyManualChange(direction > 0 ? "הרכיב הורם בלי לשנות את מידותיו." : "הרכיב הונמך בלי לשנות את מידותיו.");
@@ -485,6 +502,7 @@
     controlDock.querySelectorAll("[data-height]").forEach(function (button) {
       button.addEventListener("click", function () {
         if (!selected) return;
+        if (isComponentConnected(selected)) return rejectConnectedEdit();
 
         // Change the component's vertical size while keeping its base on the floor.
         selected.updateMatrixWorld(true);
@@ -514,6 +532,7 @@
     controlDock.querySelectorAll("[data-rotate]").forEach(function (button) {
       button.addEventListener("click", function () {
         if (!selected) return;
+        if (isComponentConnected(selected)) return rejectConnectedEdit();
         selected.rotation.y += THREE.MathUtils.degToRad(Number(button.dataset.rotate));
         applyManualChange("הסיבוב עודכן.");
       });
@@ -531,6 +550,7 @@
     controlDock.querySelectorAll("[data-scale]").forEach(function (button) {
       button.addEventListener("click", function () {
         if (!selected) return;
+        if (isComponentConnected(selected)) return rejectConnectedEdit();
         const factor = button.dataset.scale === "up" ? 1.05 : 0.95;
         selected.scale.multiplyScalar(factor);
         updateDimensionReadout();
@@ -539,6 +559,7 @@
     });
     scaleRange.addEventListener("input", function () {
       if (!selected) return;
+      if (isComponentConnected(selected)) return rejectConnectedEdit();
       const target = Number(scaleRange.value) / 100;
       const current = (selected.scale.x + selected.scale.y + selected.scale.z) / 3;
       const factor = target / Math.max(0.001, current);
@@ -654,7 +675,17 @@
 
     function finalizeSnapping() {
       if (!snapEnabled || !selected) return "הגרירה הסתיימה.";
-      if (snapToNearestPort(true)) return "הרכיב הוצמד לנקודת חיבור תואמת.";
+      const match = window.SimulationConnectors && window.SimulationConnectors.findBestMatch(
+        selected, sceneApi.scene, THREE, SNAP_DISTANCE
+      );
+      if (match && window.SimulationConnectors.alignToMatch(selected, match, THREE)) {
+        enforceFloorClearance(selected);
+        if (window.SimulationConnectors.registerConnection(selected, match)) {
+          scheduleSave();
+          return "החיבור נרשם ונשמר בפרויקט.";
+        }
+        return "נקודת החיבור כבר תפוסה. לא נוצר חיבור כפול.";
+      }
       selected.position.x = Math.round(selected.position.x / SNAP_GRID) * SNAP_GRID;
       selected.position.z = Math.round(selected.position.z / SNAP_GRID) * SNAP_GRID;
       return "הרכיב הוצמד לרשת במרווח 25 ס״מ.";
@@ -662,6 +693,10 @@
 
     function onTransformDown(event) {
       if (event.button !== undefined && event.button !== 0) return;
+      if (selected && isComponentConnected(selected)) {
+        rejectConnectedEdit();
+        return;
+      }
       const ray = makeRay(event);
       if (selected && gizmo) {
         const handleHit = ray.intersectObjects(gizmoHandles, false).find(function (item) {
@@ -802,6 +837,9 @@
       const objectName = object.userData.displayName || "הרכיב";
       if (!window.confirm("האם למחוק את " + objectName + " מהסצנה?")) return;
       selectObject(null);
+      if (window.SimulationConnectors) {
+        window.SimulationConnectors.removeComponentConnections(object.userData.componentId);
+      }
       sceneApi.scene.remove(object);
       disposeComponent(object);
       status.textContent = objectName + " נמחק מהסצנה.";
@@ -848,6 +886,9 @@
         remove.addEventListener("click", function () {
           if (!window.confirm("למחוק את " + (object.userData.displayName || "הרכיב") + "?")) return;
           if (selected === object) selectObject(null);
+          if (window.SimulationConnectors) {
+            window.SimulationConnectors.removeComponentConnections(object.userData.componentId);
+          }
           sceneApi.scene.remove(object);
           disposeComponent(object);
           scheduleSave();
@@ -877,6 +918,7 @@
       }
       if (!window.confirm("למחוק את כל " + items.length + " הרכיבים מהסצנה? פעולה זו תישמר ולא ניתן לבטל אותה.")) return;
       selectObject(null);
+      if (window.SimulationConnectors) window.SimulationConnectors.clearConnections();
       items.forEach(function (object) {
         sceneApi.scene.remove(object);
         disposeComponent(object);
@@ -909,6 +951,9 @@
       sceneApi.scene.add(selectionBox);
       updateProperties();
       refreshManualDock();
+      if (isComponentConnected(selected)) {
+        manualStatus.textContent = "הרכיב מחובר למכלול; עריכה נפרדת נעולה כדי למנוע ניתוק.";
+      }
       showProperties(true);
       showLibrary(false);
       refreshComponentManager();
@@ -961,6 +1006,7 @@
     properties.querySelectorAll("[data-position]").forEach(function (input) {
       input.addEventListener("change", function () {
         if (!selected) return;
+        if (isComponentConnected(selected)) { rejectConnectedEdit(); updateProperties(); return; }
         const axis = input.getAttribute("data-position");
         const value = Number(input.value);
         if (!Number.isFinite(value)) return updateProperties();
@@ -973,6 +1019,7 @@
     });
     properties.querySelector('[data-rotation="y"]').addEventListener("change", function (event) {
       if (!selected) return;
+      if (isComponentConnected(selected)) { rejectConnectedEdit(); updateProperties(); return; }
       const value = Number(event.target.value);
       if (!Number.isFinite(value)) return updateProperties();
       selected.rotation.y = THREE.MathUtils.degToRad(value % 360);
@@ -983,6 +1030,7 @@
     properties.addEventListener("change", function (event) {
       const input = event.target.closest("[data-dimension]");
       if (!input || !selected) return;
+      if (isComponentConnected(selected)) { rejectConnectedEdit(); updateProperties(); return; }
       const key = input.getAttribute("data-dimension");
       const value = Number(input.value);
       const base = selected.userData.baseDimensions || {};
