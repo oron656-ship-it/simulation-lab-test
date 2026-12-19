@@ -1,8 +1,7 @@
 /* Offline application shell cache. Bump CACHE_VERSION when app assets change. */
 "use strict";
 
-const CACHE_VERSION = "simulation-lab-shell-v9-cache-refresh";
-const THREE_URL = "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js?simulation-lab-cors=1";
+const CACHE_VERSION = "simulation-lab-shell-v10-local-three-diagnostics";
 const APP_SHELL = [
   "./",
   "./index.html",
@@ -10,6 +9,7 @@ const APP_SHELL = [
   "./styles.css?v=orientation-layout-2",
   "./manual-controls.css?v=right-side-layout-1",
   "./js/viewport.js?v=safari-visible-layout-1",
+  "./js/vendor/three.min.js?v=three-0.160.0-local",
   "./js/axes.js?v=axes-bidirectional-lines-6",
   "./js/camera.js?v=component-framing-1",
   "./js/scene.js?v=focus-components-2",
@@ -26,16 +26,6 @@ self.addEventListener("install", function (event) {
 
     // Install the complete same-origin application shell before activating.
     await cache.addAll(APP_SHELL);
-
-    // Fetch Three.js with CORS so the browser can expose runtime error details.
-    const threeResponse = await fetch(new Request(THREE_URL, {
-      mode: "cors",
-      credentials: "omit"
-    }));
-    if (!threeResponse || !threeResponse.ok || threeResponse.type === "opaque") {
-      throw new Error("Unable to cache the CORS-readable Three.js runtime.");
-    }
-    await cache.put(THREE_URL, threeResponse);
 
     await self.skipWaiting();
   })());
@@ -58,9 +48,8 @@ self.addEventListener("fetch", function (event) {
   if (request.method !== "GET") return;
 
   const url = new URL(request.url);
-  const isThreeCDN = url.origin === "https://cdn.jsdelivr.net";
   const isSameOrigin = url.origin === self.location.origin;
-  if (!isSameOrigin && !isThreeCDN) return;
+  if (!isSameOrigin) return;
 
   if (request.mode === "navigate") {
     event.respondWith(

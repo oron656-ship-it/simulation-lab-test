@@ -162,10 +162,13 @@
         });
       });
 
-      window.SimulationError = function (message) {
+      window.SimulationError = function (message, error) {
         capture("application", {
-          message: message, file: "application",
-          line: "unknown", column: "unknown", stack: "No stack supplied"
+          message: message,
+          file: error && error.fileName ? error.fileName : "application",
+          line: error && error.lineNumber ? error.lineNumber : "unknown",
+          column: error && error.columnNumber ? error.columnNumber : "unknown",
+          stack: error && error.stack ? error.stack : "No stack supplied"
         });
       };
     })();
@@ -186,7 +189,7 @@
   </nav>
 
   <script src="js/viewport.js?v=safari-visible-layout-1"></script>
-  <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js?simulation-lab-cors=1" crossorigin="anonymous"></script>
+  <script src="js/vendor/three.min.js?v=three-0.160.0-local"></script>
   <script src="js/axes.js?v=axes-bidirectional-lines-6"></script>
   <script src="js/camera.js?v=component-framing-1"></script>
   <script src="js/scene.js?v=focus-components-2"></script>
