@@ -1,7 +1,7 @@
 /* Offline application shell cache. Bump CACHE_VERSION when app assets change. */
 "use strict";
 
-const CACHE_VERSION = "simulation-lab-shell-v7-cors";
+const CACHE_VERSION = "simulation-lab-shell-v8-error-diagnostics";
 const THREE_URL = "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js?simulation-lab-cors=1";
 const APP_SHELL = [
   "./",
