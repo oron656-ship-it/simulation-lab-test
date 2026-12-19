@@ -34,53 +34,139 @@
   <script>
     (function () {
       "use strict";
+      var STORAGE_KEY = "simulation-lab-error-history-v1";
+      var MAX_HISTORY = 20;
+      var currentRecord = null;
 
-      function showError(lines) {
+      function readHistory() {
+        try {
+          var value = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
+          return Array.isArray(value) ? value : [];
+        } catch (error) { return []; }
+      }
+
+      function saveRecord(record) {
+        var history = readHistory();
+        history.unshift(record);
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(history.slice(0, MAX_HISTORY)));
+        } catch (error) { /* Diagnostics must never interrupt the app. */ }
+        return history.length;
+      }
+
+      function safeText(value) {
+        return value === undefined || value === null || value === "" ? "unknown" : String(value);
+      }
+
+      function copyFallback(text, button) {
+        var field = document.createElement("textarea");
+        field.value = text;
+        field.setAttribute("readonly", "");
+        field.style.position = "fixed";
+        field.style.opacity = "0";
+        document.body.appendChild(field);
+        field.select();
+        try {
+          button.textContent = document.execCommand("copy") ? "הדוח הועתק" : "לא ניתן להעתיק – נסה שוב";
+        } catch (error) { button.textContent = "לא ניתן להעתיק – נסה שוב"; }
+        field.remove();
+      }
+
+      function renderError(record, count) {
         var panel = document.getElementById("error-panel");
         if (!panel) {
-          panel = document.createElement("pre");
+          panel = document.createElement("section");
           panel.id = "error-panel";
-          if (document.body) document.body.appendChild(panel);
-          else document.addEventListener("DOMContentLoaded", function () {
-            document.body.appendChild(panel);
-          }, { once: true });
+          panel.setAttribute("role", "alert");
+          (document.body || document.documentElement).appendChild(panel);
         }
-        panel.textContent = "שגיאה במעבדת ההדמיות\n" + lines.join("\n");
+        panel.textContent = "";
+        var details = document.createElement("pre");
+        details.textContent =
+          "שגיאה במעבדת ההדמיות\n" +
+          "type: " + record.type + "\n" +
+          "message: " + record.message + "\n" +
+          "file: " + record.file + "\n" +
+          "line: " + record.line + ", column: " + record.column + "\n" +
+          "time: " + record.time + "\n" +
+          "stack: " + record.stack + "\n" +
+          "saved errors: " + count + " (up to " + MAX_HISTORY + " retained)";
+        panel.appendChild(details);
+
+        var button = document.createElement("button");
+        button.type = "button";
+        button.textContent = "העתק דוח תקלות";
+        button.addEventListener("click", function () {
+          var report = {
+            current: currentRecord,
+            history: readHistory(),
+            userAgent: navigator.userAgent,
+            page: location.href
+          };
+          var text = JSON.stringify(report, null, 2);
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(text).then(function () {
+              button.textContent = "הדוח הועתק";
+            }).catch(function () { copyFallback(text, button); });
+          } else { copyFallback(text, button); }
+        });
+        panel.appendChild(button);
         panel.style.display = "block";
       }
 
-      // Capture failed external script loads as well as runtime JavaScript errors.
+      function capture(type, details) {
+        var record = {
+          type: type,
+          message: safeText(details.message),
+          file: safeText(details.file),
+          line: safeText(details.line),
+          column: safeText(details.column),
+          stack: safeText(details.stack),
+          time: new Date().toISOString()
+        };
+        currentRecord = record;
+        renderError(record, saveRecord(record));
+      }
+
+      // Capture runtime errors and failed script or stylesheet loads.
       window.addEventListener("error", function (event) {
         var target = event.target;
-        if (target && target.tagName === "SCRIPT") {
-          showError([
-            "Script failed to load",
-            "file: " + (target.src || "unknown"),
-            "message: " + (event.message || "resource load error")
-          ]);
+        if (target && (target.tagName === "SCRIPT" || target.tagName === "LINK")) {
+          capture("resource-load", {
+            message: "Failed to load " + safeText(target.tagName),
+            file: target.src || target.href,
+            line: "unknown",
+            column: "unknown",
+            stack: "Resource loading error; inspect network and cache."
+          });
           return;
         }
-
         var error = event.error;
-        showError([
-          "message: " + (event.message || "Unknown JavaScript error"),
-          "file: " + (event.filename || "unknown"),
-          "line: " + (event.lineno || "unknown") + ", column: " + (event.colno || "unknown"),
-          "stack: " + (error && error.stack ? error.stack : "No stack available")
-        ]);
+        capture("javascript", {
+          message: event.message || "Script error (browser did not expose details)",
+          file: event.filename,
+          line: event.lineno,
+          column: event.colno,
+          stack: error && error.stack
+        });
       }, true);
 
       window.addEventListener("unhandledrejection", function (event) {
         var reason = event.reason;
-        showError([
-          "Unhandled promise rejection",
-          "reason: " + (reason && reason.message ? reason.message : String(reason)),
-          "stack: " + (reason && reason.stack ? reason.stack : "No stack available")
-        ]);
+        capture("unhandled-promise", {
+          message: reason && reason.message ? reason.message : safeText(reason),
+          file: "promise",
+          line: "unknown",
+          column: "unknown",
+          stack: reason && reason.stack
+        });
       });
 
       window.SimulationError = function (message) {
-        showError([String(message)]);
+        capture("application", {
+          message: message, file: "application",
+          line: "unknown", column: "unknown", stack: "No stack supplied"
+        });
       };
     })();
   </script>
