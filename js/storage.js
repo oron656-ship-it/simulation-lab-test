@@ -173,16 +173,15 @@
     return record || null;
   }
 
-  async function loadLatestVersion(projectId) {
+  async function loadVersions(projectId) {
     const db = await openDatabase();
     const transaction = db.transaction(VERSIONS_STORE, "readonly");
     const done = transactionDone(transaction);
     const records = await requestResult(transaction.objectStore(VERSIONS_STORE).index("projectId").getAll(String(projectId)));
     await done;
-    records.sort(function (x, y) {
+    return records.sort(function (x, y) {
       return String(y.createdAt).localeCompare(String(x.createdAt));
     });
-    return records.length ? records[0] : null;
   }
 
   async function listProjects() {
@@ -335,7 +334,7 @@
     open: openDatabase,
     saveProject: saveProject,
     loadProject: loadProject,
-    loadLatestVersion: loadLatestVersion,
+    loadVersions: loadVersions,
     listProjects: listProjects,
     listVersions: listVersions,
     restoreVersion: restoreVersion,
