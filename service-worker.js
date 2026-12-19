@@ -1,7 +1,7 @@
 /* Offline application shell cache. Bump CACHE_VERSION when app assets change. */
 "use strict";
 
-const CACHE_VERSION = "simulation-lab-shell-v11-data-recovery";
+const CACHE_VERSION = "simulation-lab-shell-v12-safari-webgl-stability";
 const APP_SHELL = [
   "./",
   "./index.html",
