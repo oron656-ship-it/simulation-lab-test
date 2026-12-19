@@ -82,20 +82,17 @@
     const db = await openDatabase();
     return new Promise(function (resolve, reject) {
       let transaction;
+      let savedRecord = null;
       try {
-        transaction = db.transaction(
-          options.createVersion ? [PROJECTS_STORE, VERSIONS_STORE] : [PROJECTS_STORE],
-          "readwrite"
-        );
+        transaction = db.transaction([PROJECTS_STORE, VERSIONS_STORE], "readwrite");
       } catch (error) {
         reject(error);
         return;
       }
 
       const projects = transaction.objectStore(PROJECTS_STORE);
+      const versions = transaction.objectStore(VERSIONS_STORE);
       const getRequest = projects.get(String(options.id));
-      let savedRecord = null;
-      let requestError = null;
 
       getRequest.onsuccess = function () {
         const existing = getRequest.result || null;
@@ -109,40 +106,60 @@
           schemaVersion: 1
         };
 
-        // Queue every write synchronously inside the IndexedDB request callback.
-        // This avoids Safari/iOS auto-committing the transaction between awaits.
-        projects.put(savedRecord);
+        function writeProject() { projects.put(savedRecord); }
 
-        if (options.createVersion) {
-          transaction.objectStore(VERSIONS_STORE).put({
-            versionId: makeId("version"),
-            projectId: savedRecord.id,
-            projectName: savedRecord.name,
-            createdAt: now,
-            reason: String(options.reason || "manual"),
-            data: options.data,
-            schemaVersion: 1
-          });
+        if (!existing || options.skipBackup) {
+          writeProject();
+          return;
         }
+
+        const versionsRequest = versions.index("projectId").getAll(String(options.id));
+        versionsRequest.onsuccess = function () {
+          const previousVersions = versionsRequest.result || [];
+          previousVersions.sort(function (x, y) {
+            return String(y.createdAt).localeCompare(String(x.createdAt));
+          });
+          const lastVersion = previousVersions[0];
+          const elapsed = lastVersion ? Date.parse(now) - Date.parse(lastVersion.createdAt) : Infinity;
+          const shouldCreateVersion = options.createVersion === true ||
+            (options.createVersion !== false && (!Number.isFinite(elapsed) || elapsed >= 30000));
+
+          if (shouldCreateVersion) {
+            const snapshot = {
+              versionId: makeId("version"),
+              projectId: savedRecord.id,
+              projectName: savedRecord.name,
+              createdAt: now,
+              reason: String(options.reason || (options.createVersion ? "manual" : "automatic")),
+              data: existing.data,
+              schemaVersion: existing.schemaVersion || 1
+            };
+            versions.put(snapshot);
+            previousVersions.unshift(snapshot);
+          }
+
+          previousVersions.sort(function (x, y) {
+            return String(y.createdAt).localeCompare(String(x.createdAt));
+          });
+          previousVersions.slice(10).forEach(function (item) {
+            versions.delete(item.versionId);
+          });
+          writeProject();
+        };
       };
 
       getRequest.onerror = function () {
-        requestError = getRequest.error || new Error("לא ניתן לקרוא את הפרויקט לפני השמירה.");
+        try { transaction.abort(); } catch (error) {}
       };
-
       transaction.oncomplete = function () {
-        if (requestError) {
-          reject(requestError);
+        if (!savedRecord) {
+          reject(new Error("השמירה הסתיימה ללא אישור כתיבת הפרויקט."));
           return;
         }
-        resolve({
-          id: savedRecord.id,
-          name: savedRecord.name,
-          updatedAt: savedRecord.updatedAt
-        });
+        resolve({ id: savedRecord.id, name: savedRecord.name, updatedAt: savedRecord.updatedAt });
       };
       transaction.onabort = transaction.onerror = function () {
-        reject(transaction.error || requestError || new Error("שמירת הנתונים נכשלה."));
+        reject(transaction.error || getRequest.error || new Error("שמירת הנתונים נכשלה."));
       };
     });
   }
@@ -154,6 +171,18 @@
     const record = await requestResult(transaction.objectStore(PROJECTS_STORE).get(String(projectId)));
     await done;
     return record || null;
+  }
+
+  async function loadLatestVersion(projectId) {
+    const db = await openDatabase();
+    const transaction = db.transaction(VERSIONS_STORE, "readonly");
+    const done = transactionDone(transaction);
+    const records = await requestResult(transaction.objectStore(VERSIONS_STORE).index("projectId").getAll(String(projectId)));
+    await done;
+    records.sort(function (x, y) {
+      return String(y.createdAt).localeCompare(String(x.createdAt));
+    });
+    return records.length ? records[0] : null;
   }
 
   async function listProjects() {
@@ -306,6 +335,7 @@
     open: openDatabase,
     saveProject: saveProject,
     loadProject: loadProject,
+    loadLatestVersion: loadLatestVersion,
     listProjects: listProjects,
     listVersions: listVersions,
     restoreVersion: restoreVersion,
