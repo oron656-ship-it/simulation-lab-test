@@ -1,14 +1,14 @@
 /* Offline application shell cache. Bump CACHE_VERSION when app assets change. */
 "use strict";
 
-const CACHE_VERSION = "simulation-lab-shell-v8-error-diagnostics";
+const CACHE_VERSION = "simulation-lab-shell-v9-cache-refresh";
 const THREE_URL = "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js?simulation-lab-cors=1";
 const APP_SHELL = [
   "./",
   "./index.html",
   "./manifest.json",
   "./styles.css?v=orientation-layout-2",
-  "./manual-controls.css?v=orientation-layout-2",
+  "./manual-controls.css?v=right-side-layout-1",
   "./js/viewport.js?v=safari-visible-layout-1",
   "./js/axes.js?v=axes-bidirectional-lines-6",
   "./js/camera.js?v=component-framing-1",
@@ -28,7 +28,6 @@ self.addEventListener("install", function (event) {
     await cache.addAll(APP_SHELL);
 
     // Fetch Three.js with CORS so the browser can expose runtime error details.
-    // The CORS-readable response is also safe to reuse for the crossorigin script tag.
     const threeResponse = await fetch(new Request(THREE_URL, {
       mode: "cors",
       credentials: "omit"
