@@ -20,6 +20,8 @@
     let previousX = 0;
     let previousY = 0;
     let previousDistance = 0;
+    // Prevent a pinch gesture from becoming an accidental one-finger orbit.
+    let wasPinching = false;
 
     function updateCamera() {
       phi = Math.max(0.15, Math.min(Math.PI - 0.15, phi));
@@ -61,6 +63,7 @@
         previousX = event.clientX;
         previousY = event.clientY;
       } else if (pointers.size === 2) {
+        wasPinching = true;
         const points = Array.from(pointers.values());
         previousDistance = Math.hypot(
           points[0].x - points[1].x,
@@ -82,6 +85,13 @@
       pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
 
       if (pointers.size === 1) {
+        // After a pinch, ignore the remaining finger until all fingers are lifted.
+        // This avoids a stale pointer delta suddenly changing the camera elevation.
+        if (wasPinching) {
+          previousX = event.clientX;
+          previousY = event.clientY;
+          return;
+        }
         theta -= (event.clientX - previousX) * 0.008;
         phi -= (event.clientY - previousY) * 0.008;
         previousX = event.clientX;
@@ -104,6 +114,13 @@
     function onPointerUp(event) {
       pointers.delete(event.pointerId);
       previousDistance = 0;
+      if (pointers.size === 1) {
+        const remaining = pointers.values().next().value;
+        previousX = remaining.x;
+        previousY = remaining.y;
+      } else if (pointers.size === 0) {
+        wasPinching = false;
+      }
       canvas.dispatchEvent(new CustomEvent("simulation:viewchange"));
     }
 
