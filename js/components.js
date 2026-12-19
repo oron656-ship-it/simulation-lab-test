@@ -376,13 +376,16 @@
         let data = record && record.data;
         let recoveredFromVersion = false;
         if (data && !validateProjectData(data).valid) {
-          const backup = await window.SimulationStorage.loadLatestVersion(STORAGE_PROJECT_ID);
-          if (!backup || !validateProjectData(backup.data).valid) {
+          const backups = await window.SimulationStorage.loadVersions(STORAGE_PROJECT_ID);
+          const validBackup = backups.find(function (backup) {
+            return backup && validateProjectData(backup.data).valid;
+          });
+          if (!validBackup) {
             storageReady = true;
             status.textContent = "השמירה הקיימת אינה תקינה ולא נמצאה גרסת שחזור תקינה. הנתונים המקוריים נשמרו ללא שינוי.";
             return;
           }
-          data = backup.data;
+          data = validBackup.data;
           recoveredFromVersion = true;
         }
 
