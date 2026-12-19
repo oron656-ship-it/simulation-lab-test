@@ -275,7 +275,7 @@
       };
     }
 
-    function persistNow() {
+    function persistNow(saveOptions) {
       if (!storageReady) {
         saveRequestedWhileLoading = true;
         return Promise.resolve(false);
@@ -290,7 +290,8 @@
         return window.SimulationStorage.saveProject({
           id: STORAGE_PROJECT_ID,
           name: "הפרויקט הראשי",
-          data: snapshot
+          data: snapshot,
+          skipBackup: !!(saveOptions && saveOptions.skipBackup)
         });
       });
       return saveQueue.then(function () { return true; }).catch(function (error) {
@@ -315,6 +316,50 @@
       persistNow();
     }
 
+    function validateProjectData(data) {
+      if (!data || data.format !== "simulation-lab-project" || data.dataVersion !== 1 ||
+          !Array.isArray(data.components) || data.components.length > 500) {
+        return { valid: false, reason: "מבנה הפרויקט אינו תקין." };
+      }
+      const ids = new Set();
+      for (const saved of data.components) {
+        if (!saved || typeof saved !== "object" ||
+            !CATALOG.some(function (item) { return item.id === saved.type; }) ||
+            typeof saved.id !== "string" || !saved.id || saved.id.length > 200 || ids.has(saved.id)) {
+          return { valid: false, reason: "נמצא רכיב לא תקין או מזהה כפול." };
+        }
+        ids.add(saved.id);
+        for (const key of ["position", "rotation", "scale"]) {
+          const values = saved[key];
+          if (!Array.isArray(values) || values.length !== 3 ||
+              !values.every(function (value) { return Number.isFinite(value); })) {
+            return { valid: false, reason: "נמצאו נתוני מיקום או שינוי צורה לא תקינים." };
+          }
+        }
+        if (saved.position.some(function (value) { return Math.abs(value) > 10000; }) ||
+            saved.rotation.some(function (value) { return Math.abs(value) > 100000; }) ||
+            saved.scale.some(function (value) { return value <= 0 || value > 100; })) {
+          return { valid: false, reason: "נמצאו נתוני רכיב מחוץ לטווח בטוח." };
+        }
+        for (const key of ["dimensions", "baseDimensions"]) {
+          const dimensions = saved[key] || {};
+          if (!dimensions || typeof dimensions !== "object" || Array.isArray(dimensions)) {
+            return { valid: false, reason: "נתוני מידות הרכיב אינם תקינים." };
+          }
+          for (const dimensionKey of Object.keys(dimensions)) {
+            if (dimensionKey !== "unit" &&
+                (!Number.isFinite(dimensions[dimensionKey]) || dimensions[dimensionKey] <= 0)) {
+              return { valid: false, reason: "נמצאה מידת רכיב לא תקינה." };
+            }
+          }
+        }
+      }
+      if (data.connections !== undefined && !Array.isArray(data.connections)) {
+        return { valid: false, reason: "נתוני החיבורים אינם תקינים." };
+      }
+      return { valid: true };
+    }
+
     async function restoreLocalProject() {
       if (!window.SimulationStorage) {
         storageReady = true;
@@ -326,17 +371,29 @@
         if (window.SimulationStorage.requestPersistentStorage) {
           window.SimulationStorage.requestPersistentStorage().catch(function () {});
         }
+
         const record = await window.SimulationStorage.loadProject(STORAGE_PROJECT_ID);
-        const data = record && record.data;
-        if (data && data.format === "simulation-lab-project" && Array.isArray(data.components)) {
+        let data = record && record.data;
+        let recoveredFromVersion = false;
+        if (data && !validateProjectData(data).valid) {
+          const backup = await window.SimulationStorage.loadLatestVersion(STORAGE_PROJECT_ID);
+          if (!backup || !validateProjectData(backup.data).valid) {
+            storageReady = true;
+            status.textContent = "השמירה הקיימת אינה תקינה ולא נמצאה גרסת שחזור תקינה. הנתונים המקוריים נשמרו ללא שינוי.";
+            return;
+          }
+          data = backup.data;
+          recoveredFromVersion = true;
+        }
+
+        if (data && validateProjectData(data).valid) {
           data.components.forEach(function (saved) {
-            if (!saved || !CATALOG.some(function (item) { return item.id === saved.type; })) return;
             const object = createComponent(saved.type, THREE);
-            object.userData.componentId = String(saved.id || object.userData.componentId);
+            object.userData.componentId = saved.id;
             object.userData.displayName = saved.name || object.userData.displayName;
-            if (Array.isArray(saved.position)) object.position.fromArray(saved.position);
-            if (Array.isArray(saved.rotation)) object.rotation.set(saved.rotation[0] || 0, saved.rotation[1] || 0, saved.rotation[2] || 0);
-            if (Array.isArray(saved.scale)) object.scale.fromArray(saved.scale);
+            object.position.fromArray(saved.position);
+            object.rotation.set(saved.rotation[0], saved.rotation[1], saved.rotation[2]);
+            object.scale.fromArray(saved.scale);
             object.userData.dimensions = Object.assign({}, object.userData.dimensions || {}, saved.dimensions || {});
             object.userData.baseDimensions = Object.assign({}, object.userData.dimensions, saved.baseDimensions || {});
             sceneApi.scene.add(object);
@@ -344,6 +401,7 @@
             count += 1;
           });
         }
+
         if (window.SimulationConnectors) {
           window.SimulationConnectors.setConnections(data && data.connections, getSceneComponents());
         }
@@ -384,8 +442,15 @@
             });
           }
         }
+
         storageReady = true;
-        status.textContent = data ? "הפרויקט המקומי נטען בהצלחה." : "השמירה המקומית מוכנה.";
+        if (recoveredFromVersion) {
+          status.textContent = "השמירה הראשית לא הייתה תקינה. נטענה גרסת שחזור קודמת.";
+          const restored = await persistNow({ skipBackup: true });
+          if (!restored) status.textContent = "גרסת השחזור נטענה, אך לא הצלחנו לשמור אותה כפרויקט הראשי. השאר את האפליקציה פתוחה ונסה שוב.";
+        } else {
+          status.textContent = data ? "הפרויקט המקומי נטען בהצלחה." : "השמירה המקומית מוכנה.";
+        }
         flushSaveRequestedWhileLoading();
       } catch (error) {
         storageReady = true;
