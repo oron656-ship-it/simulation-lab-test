@@ -18,11 +18,15 @@
     const initialCamera = new THREE.Vector3(3, 3, 5);
     const canvas = document.createElement("canvas");
     const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    const isMobileDevice = (window.matchMedia && window.matchMedia("(pointer: coarse)").matches) ||
+      (window.navigator && window.navigator.maxTouchPoints > 0);
+    // Lower the render buffer on touch devices to protect mobile GPU memory.
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isMobileDevice ? 1.35 : 2));
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.12;
-    renderer.shadowMap.enabled = true;
+    // Real-time soft shadows are expensive on iPhone Safari; keep them for desktop.
+    renderer.shadowMap.enabled = !isMobileDevice;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     workspace.prepend(canvas);
 
@@ -80,11 +84,70 @@
     scene.add(cube);
 
     // Scene animation state remains owned by the scene module.
-    let running = true;
+    let running = false;
+    let contextLost = false;
     let rotating = true;
     let lastTime = 0;
     let animationFrameId = 0;
     let balanceResetTimer = 0;
+    let renderErrorReported = false;
+
+    const runtimeStatus = document.createElement("div");
+    runtimeStatus.setAttribute("role", "status");
+    runtimeStatus.setAttribute("aria-live", "polite");
+    runtimeStatus.style.cssText = "display:none;position:absolute;z-index:40;top:calc(env(safe-area-inset-top) + 12px);left:12px;right:12px;padding:12px;border:1px solid #d69b42;border-radius:12px;background:rgba(35,27,12,.96);color:#fff;text-align:center;font:14px/1.5 sans-serif;pointer-events:none;";
+    runtimeStatus.textContent = "המערכת הגרפית מתאוששת. נא להמתין…";
+    workspace.appendChild(runtimeStatus);
+
+    function showRuntimeStatus(message) {
+      runtimeStatus.textContent = message;
+      runtimeStatus.style.display = "block";
+    }
+
+    function hideRuntimeStatus() {
+      runtimeStatus.style.display = "none";
+    }
+
+    function isPageVisible() {
+      return document.visibilityState !== "hidden";
+    }
+
+    function pauseAnimation() {
+      running = false;
+      if (animationFrameId) window.cancelAnimationFrame(animationFrameId);
+      animationFrameId = 0;
+      lastTime = 0;
+    }
+
+    function startAnimation() {
+      if (running || contextLost || !isPageVisible()) return;
+      running = true;
+      animationFrameId = window.requestAnimationFrame(animate);
+    }
+
+    function onContextLost(event) {
+      // Allow the browser and Three.js to restore the WebGL context.
+      if (event && typeof event.preventDefault === "function") event.preventDefault();
+      contextLost = true;
+      pauseAnimation();
+      showRuntimeStatus("החיבור הגרפי אבד. ממתין להתאוששות של Safari…");
+    }
+
+    function onContextRestored() {
+      contextLost = false;
+      lastTime = 0;
+      cameraController.resize();
+      hideRuntimeStatus();
+      startAnimation();
+    }
+
+    function onVisibilityChange() {
+      if (!isPageVisible()) {
+        pauseAnimation();
+      } else {
+        startAnimation();
+      }
+    }
 
     const rotationButton = document.getElementById("rotation-toggle");
     function onRotationClick() {
@@ -112,18 +175,35 @@
     if (balanceButton) balanceButton.addEventListener("click", onBalanceClick);
 
     function animate(time) {
-      if (!running) return;
-      animationFrameId = window.requestAnimationFrame(animate);
-      const delta = lastTime ? Math.min((time - lastTime) / 1000, 0.05) : 0;
-      lastTime = time;
-      if (rotating) {
-        // Keep the cube upright: rotate only around the vertical Y axis.
-        cube.rotation.y += delta * 0.55;
+      animationFrameId = 0;
+      if (!running || contextLost || !isPageVisible()) return;
+      try {
+        const delta = lastTime ? Math.min((time - lastTime) / 1000, 0.05) : 0;
+        lastTime = time;
+        if (rotating) {
+          // Keep the cube upright: rotate only around the vertical Y axis.
+          cube.rotation.y += delta * 0.55;
+        }
+        renderer.render(scene, camera);
+        if (running && !contextLost && isPageVisible()) {
+          animationFrameId = window.requestAnimationFrame(animate);
+        }
+      } catch (error) {
+        pauseAnimation();
+        showRuntimeStatus("הרינדור נעצר עקב שגיאה. נסה לטעון מחדש את האפליקציה.");
+        if (!renderErrorReported && typeof window.SimulationError === "function") {
+          renderErrorReported = true;
+          window.SimulationError("שגיאה בזמן רינדור תלת־ממדי: " + (error && error.message ? error.message : String(error)), error);
+        }
       }
-      renderer.render(scene, camera);
     }
 
-    animationFrameId = window.requestAnimationFrame(animate);
+    canvas.addEventListener("webglcontextlost", onContextLost, false);
+    canvas.addEventListener("webglcontextrestored", onContextRestored, false);
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    window.addEventListener("pagehide", pauseAnimation);
+    window.addEventListener("pageshow", onVisibilityChange);
+    startAnimation();
 
     return {
       scene: scene,
@@ -152,9 +232,12 @@
         }
       },
       dispose: function () {
-        running = false;
-        if (animationFrameId) window.cancelAnimationFrame(animationFrameId);
-        animationFrameId = 0;
+        pauseAnimation();
+        canvas.removeEventListener("webglcontextlost", onContextLost, false);
+        canvas.removeEventListener("webglcontextrestored", onContextRestored, false);
+        document.removeEventListener("visibilitychange", onVisibilityChange);
+        window.removeEventListener("pagehide", pauseAnimation);
+        window.removeEventListener("pageshow", onVisibilityChange);
         if (balanceResetTimer) window.clearTimeout(balanceResetTimer);
         balanceResetTimer = 0;
         cameraController.dispose();
@@ -169,6 +252,7 @@
         else if (grid.material) grid.material.dispose();
         axes.userData.dispose();
         renderer.dispose();
+        if (runtimeStatus.parentNode === workspace) workspace.removeChild(runtimeStatus);
         if (canvas.parentNode === workspace) workspace.removeChild(canvas);
       }
     };
