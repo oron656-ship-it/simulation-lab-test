@@ -1,7 +1,7 @@
 /* Offline application shell cache. Bump CACHE_VERSION when app assets change. */
 "use strict";
 
-const CACHE_VERSION = "simulation-lab-shell-v12-safari-webgl-stability";
+const CACHE_VERSION = "simulation-lab-shell-v13-pinch-camera-fix";
 const APP_SHELL = [
   "./",
   "./index.html",
@@ -11,7 +11,7 @@ const APP_SHELL = [
   "./js/viewport.js?v=safari-visible-layout-1",
   "./js/vendor/three.min.js?v=three-0.160.0-local",
   "./js/axes.js?v=axes-bidirectional-lines-6",
-  "./js/camera.js?v=component-framing-1",
+  "./js/camera.js?v=pinch-camera-fix-2",
   "./js/scene.js?v=focus-components-2",
   "./js/ui.js?v=rotation-9",
   "./js/storage.js?v=safari-idb-save-2",
