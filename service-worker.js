@@ -1,7 +1,7 @@
 /* Offline application shell cache. Bump CACHE_VERSION when app assets change. */
 "use strict";
 
-const CACHE_VERSION = "simulation-lab-shell-v15-force-sw-update";
+const CACHE_VERSION = "simulation-lab-shell-v16-camera-network-first";
 const APP_SHELL = [
   "./",
   "./index.html",
@@ -66,6 +66,27 @@ self.addEventListener("fetch", function (event) {
         return (await caches.match(shellUrl)) ||
           (await caches.match("./index.html")) ||
           new Response("האפליקציה עדיין לא נשמרה לשימוש ללא אינטרנט. פתח אותה פעם אחת עם חיבור לאינטרנט.", {
+            status: 503,
+            headers: { "Content-Type": "text/plain; charset=utf-8" }
+          });
+      })
+    );
+    return;
+  }
+
+  // Always try the network first for the camera module so installed PWAs
+  // receive camera fixes without relying on a previously cached JavaScript file.
+  if (url.pathname.endsWith("/js/camera.js")) {
+    event.respondWith(
+      fetch(request).then(async function (response) {
+        if (!response || !response.ok) throw new Error("Camera module network response was not OK");
+        const cache = await caches.open(CACHE_VERSION);
+        await cache.put(request, response.clone());
+        return response;
+      }).catch(async function () {
+        return (await caches.match(request)) ||
+          (await caches.match(new URL("./js/camera.js?v=pinch-camera-fix-2", self.registration.scope).href)) ||
+          new Response("קובץ המצלמה אינו זמין כרגע.", {
             status: 503,
             headers: { "Content-Type": "text/plain; charset=utf-8" }
           });
