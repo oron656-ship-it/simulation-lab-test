@@ -1,7 +1,7 @@
 /* Offline application shell cache. Bump CACHE_VERSION when app assets change. */
 "use strict";
 
-const CACHE_VERSION = "simulation-lab-shell-v14-build-marker";
+const CACHE_VERSION = "simulation-lab-shell-v15-force-sw-update";
 const APP_SHELL = [
   "./",
   "./index.html",
