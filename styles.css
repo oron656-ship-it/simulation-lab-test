@@ -18,7 +18,30 @@ html, body {
   -webkit-user-select: none; user-select: none;
   -webkit-touch-callout: none;
 }
-#workspace { position: absolute; inset: 0; overflow: hidden; }
+/* Reserve the real navigation height so the 3D viewport never sits underneath it. */
+#workspace {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: var(--bottom-nav-height, 80px);
+  overflow: hidden;
+}
+#build-version {
+  position: absolute;
+  top: calc(env(safe-area-inset-top, 0px) + 10px);
+  right: 12px;
+  z-index: 7;
+  margin: 0;
+  padding: 5px 9px;
+  border: 1px solid #4ade80;
+  border-radius: 8px;
+  background: #10251a;
+  color: #86efac;
+  font: 12px/1.4 system-ui, sans-serif;
+  pointer-events: none;
+  white-space: nowrap;
+}
 #workspace canvas {
   position: absolute; inset: 0; display: block;
   width: 100% !important; height: 100% !important;
@@ -95,7 +118,7 @@ html.safari-browser-mode #workspace canvas {
 }
 html.safari-browser-mode #bottom-nav {
   position: fixed;
-  top: calc(var(--safari-visible-top, 0px) + var(--safari-visible-height, 100dvh) - 64px);
+  top: calc(var(--safari-visible-top, 0px) + var(--safari-visible-height, 100dvh) - var(--bottom-nav-height, 80px));
   bottom: auto;
   left: 0;
   right: 0;
@@ -200,5 +223,20 @@ html.safari-browser-mode #bottom-nav button {
   #camera-joystick-controls {
     left: 12px;
     bottom: calc(72px + env(safe-area-inset-bottom, 0px));
+  }
+}
+
+
+/* Keep the version label clear of the rotation controls on every orientation. */
+#rotation-toggle {
+  top: calc(env(safe-area-inset-top, 0px) + 66px);
+}
+#balance-toggle {
+  top: calc(env(safe-area-inset-top, 0px) + 118px);
+}
+@media (orientation: landscape) {
+  #build-version {
+    top: calc(env(safe-area-inset-top, 0px) + 8px);
+    right: 10px;
   }
 }
