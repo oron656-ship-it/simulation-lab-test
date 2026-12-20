@@ -342,3 +342,59 @@
   #manual-control-dock .manual-dpad { grid-template-rows: repeat(3, 24px) !important; }
   #manual-control-dock .manual-button-row button { min-height: 24px !important; padding: 2px !important; }
 }
+
+
+/* TEST ONLY: landscape panels side by side, preserving the portrait layout. */
+@media (orientation: landscape) {
+  #manual-control-dock {
+    left: 10px !important;
+    right: auto !important;
+    top: 10px !important;
+    bottom: calc(70px + env(safe-area-inset-bottom, 0px)) !important;
+    width: min(245px, 28vw) !important;
+    max-width: 245px !important;
+    max-height: none !important;
+    height: auto !important;
+    overflow-y: auto !important;
+    padding: 8px !important;
+    margin: 0 !important;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  #manual-control-dock .manual-dock-layout {
+    grid-template-columns: minmax(0, 1fr) !important;
+    gap: 7px !important;
+  }
+
+  #workspace #component-library {
+    left: auto !important;
+    right: 10px !important;
+    top: 10px !important;
+    bottom: calc(70px + env(safe-area-inset-bottom, 0px)) !important;
+    width: min(270px, 30vw) !important;
+    max-width: 270px !important;
+    max-height: none !important;
+    overflow-y: auto !important;
+    padding: 8px !important;
+    -webkit-overflow-scrolling: touch;
+  }
+}
+
+/* Keep all controls reachable on short landscape screens. */
+@media (orientation: landscape) and (max-height: 430px) {
+  #manual-control-dock {
+    top: 6px !important;
+    bottom: calc(62px + env(safe-area-inset-bottom, 0px)) !important;
+    padding: 7px !important;
+  }
+
+  #workspace #component-library {
+    top: 6px !important;
+    bottom: calc(62px + env(safe-area-inset-bottom, 0px)) !important;
+    padding: 7px !important;
+  }
+
+  #manual-control-dock .manual-dpad {
+    grid-template-rows: repeat(3, 27px) !important;
+  }
+}
