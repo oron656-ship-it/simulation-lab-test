@@ -119,7 +119,8 @@
     canvas.addEventListener("pointerup", onPointerUp);
     canvas.addEventListener("pointercancel", onPointerUp);
     window.addEventListener("resize", scheduleResize);
-    window.addEventListener("orientationchange", scheduleResize);\n    window.addEventListener("pageshow", scheduleResize);
+    window.addEventListener("orientationchange", scheduleResize);
+    window.addEventListener("pageshow", scheduleResize);
     if (window.visualViewport) window.visualViewport.addEventListener("resize", scheduleResize, { passive: true });
 
     // A separate joystick overlay keeps camera gestures and component controls independent.
@@ -343,7 +344,8 @@
         joystickReset.removeEventListener("click", onJoystickReset);
         if (joystickRoot.parentNode) joystickRoot.parentNode.removeChild(joystickRoot);
         window.removeEventListener("resize", scheduleResize);
-        window.removeEventListener("orientationchange", scheduleResize);\n        window.removeEventListener("pageshow", scheduleResize);
+        window.removeEventListener("orientationchange", scheduleResize);
+        window.removeEventListener("pageshow", scheduleResize);
         if (window.visualViewport) window.visualViewport.removeEventListener("resize", scheduleResize);
         if (resizeObserver) resizeObserver.disconnect();
         if (resizeFrame) window.cancelAnimationFrame(resizeFrame);
