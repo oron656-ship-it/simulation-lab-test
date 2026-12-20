@@ -21,6 +21,8 @@
     let previousY = 0;
     let previousDistance = 0;
     let wasPinching = false;
+    let touchPinching = false;
+    let previousTouchDistance = 0;
 
     function updateCamera() {
       phi = Math.max(0.15, Math.min(Math.PI - 0.15, phi));
@@ -74,6 +76,7 @@
     }
 
     function onPointerMove(event) {
+      if (touchPinching) return;
       if (window.__simulationComponentDragging) return;
       if (window.SimulationComponents && window.SimulationComponents.isDragging &&
           window.SimulationComponents.isDragging()) return;
@@ -149,6 +152,60 @@
     workspace.addEventListener("pointermove", onWorkspacePointerMove, true);
     workspace.addEventListener("pointerup", onWorkspacePointerUp, true);
     workspace.addEventListener("pointercancel", onWorkspacePointerUp, true);
+
+    // Use native Touch Events for two-finger pinch on iOS Safari.
+    // Pointer Events remain responsible for mouse/pen orbit and component interactions.
+    function isAllowedCameraTouch(touch) {
+      const touchTarget = touch && touch.target instanceof Element ? touch.target : null;
+      if (!touchTarget || !workspace.contains(touchTarget)) return false;
+      return !touchTarget.closest(
+        "button, input, select, textarea, a, [role='button'], " +
+        "#camera-joystick-controls, #component-library, #manual-controls, " +
+        "#manual-control-dock, #object-properties, [data-no-camera-gesture]"
+      );
+    }
+
+    function getTouchDistance(touches) {
+      const first = touches[0];
+      const second = touches[1];
+      return Math.hypot(first.clientX - second.clientX, first.clientY - second.clientY);
+    }
+
+    function onTouchStart(event) {
+      if (event.touches.length !== 2) return;
+      if (!isAllowedCameraTouch(event.touches[0]) || !isAllowedCameraTouch(event.touches[1])) return;
+      touchPinching = true;
+      previousTouchDistance = getTouchDistance(event.touches);
+      pointers.clear();
+      event.preventDefault();
+    }
+
+    function onTouchMove(event) {
+      if (!touchPinching || event.touches.length < 2) return;
+      if (!isAllowedCameraTouch(event.touches[0]) || !isAllowedCameraTouch(event.touches[1])) return;
+      const distance = getTouchDistance(event.touches);
+      if (previousTouchDistance > 0 && distance > 0) {
+        radius *= previousTouchDistance / distance;
+        updateCamera();
+        canvas.dispatchEvent(new CustomEvent("simulation:viewchange"));
+      }
+      previousTouchDistance = distance;
+      event.preventDefault();
+    }
+
+    function onTouchEnd(event) {
+      if (!touchPinching) return;
+      if (event.touches.length < 2) {
+        touchPinching = false;
+        previousTouchDistance = 0;
+        pointers.clear();
+      }
+    }
+
+    workspace.addEventListener("touchstart", onTouchStart, { capture: true, passive: false });
+    workspace.addEventListener("touchmove", onTouchMove, { capture: true, passive: false });
+    workspace.addEventListener("touchend", onTouchEnd, true);
+    workspace.addEventListener("touchcancel", onTouchEnd, true);
     window.addEventListener("resize", scheduleResize);
     window.addEventListener("orientationchange", scheduleResize);
     window.addEventListener("pageshow", scheduleResize);
@@ -407,6 +464,12 @@
         workspace.removeEventListener("pointermove", onWorkspacePointerMove, true);
         workspace.removeEventListener("pointerup", onWorkspacePointerUp, true);
         workspace.removeEventListener("pointercancel", onWorkspacePointerUp, true);
+        workspace.removeEventListener("touchstart", onTouchStart, true);
+        workspace.removeEventListener("touchmove", onTouchMove, true);
+        workspace.removeEventListener("touchend", onTouchEnd, true);
+        workspace.removeEventListener("touchcancel", onTouchEnd, true);
+        touchPinching = false;
+        previousTouchDistance = 0;
         pointers.clear();
       }
     };
