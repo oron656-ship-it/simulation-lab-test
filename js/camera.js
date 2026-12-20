@@ -115,10 +115,32 @@
       canvas.dispatchEvent(new CustomEvent("simulation:viewchange"));
     }
 
-    canvas.addEventListener("pointerdown", onPointerDown);
-    canvas.addEventListener("pointermove", onPointerMove);
-    canvas.addEventListener("pointerup", onPointerUp);
-    canvas.addEventListener("pointercancel", onPointerUp);
+    // Listen at the full workspace so a second finger can start outside the canvas
+    // when an overlay or browser hit-testing changes the original event target.
+    function isCameraGestureSurface(event) {
+      return event.target === canvas || event.target === workspace;
+    }
+
+    function onWorkspacePointerDown(event) {
+      if (!isCameraGestureSurface(event)) return;
+      onPointerDown(event);
+      try { workspace.setPointerCapture(event.pointerId); } catch (error) {}
+    }
+
+    function onWorkspacePointerMove(event) {
+      if (!pointers.has(event.pointerId)) return;
+      onPointerMove(event);
+    }
+
+    function onWorkspacePointerUp(event) {
+      if (!pointers.has(event.pointerId)) return;
+      onPointerUp(event);
+    }
+
+    workspace.addEventListener("pointerdown", onWorkspacePointerDown, true);
+    workspace.addEventListener("pointermove", onWorkspacePointerMove, true);
+    workspace.addEventListener("pointerup", onWorkspacePointerUp, true);
+    workspace.addEventListener("pointercancel", onWorkspacePointerUp, true);
     window.addEventListener("resize", scheduleResize);
     window.addEventListener("orientationchange", scheduleResize);
     window.addEventListener("pageshow", scheduleResize);
@@ -373,10 +395,10 @@
         if (window.visualViewport) window.visualViewport.removeEventListener("resize", scheduleResize);
         if (resizeObserver) resizeObserver.disconnect();
         if (resizeFrame) window.cancelAnimationFrame(resizeFrame);
-        canvas.removeEventListener("pointerdown", onPointerDown);
-        canvas.removeEventListener("pointermove", onPointerMove);
-        canvas.removeEventListener("pointerup", onPointerUp);
-        canvas.removeEventListener("pointercancel", onPointerUp);
+        workspace.removeEventListener("pointerdown", onWorkspacePointerDown, true);
+        workspace.removeEventListener("pointermove", onWorkspacePointerMove, true);
+        workspace.removeEventListener("pointerup", onWorkspacePointerUp, true);
+        workspace.removeEventListener("pointercancel", onWorkspacePointerUp, true);
         pointers.clear();
       }
     };
