@@ -1,13 +1,13 @@
 /* Offline application shell cache. Bump CACHE_VERSION when app assets change. */
 "use strict";
 
-const CACHE_VERSION = "simulation-lab-shell-v26-ios-native-pinch";
+const CACHE_VERSION = "simulation-lab-shell-v27-landscape-panels";
 const APP_SHELL = [
   "./",
   "./index.html",
   "./manifest.json",
   "./styles.css?v=joystick-edge-1",
-  "./manual-controls.css?v=landscape-layout-1",
+  "./manual-controls.css?v=landscape-panels-2",
   "./js/viewport.js?v=landscape-layout-1",
   "./js/vendor/three.min.js?v=three-0.160.0-local",
   "./js/axes.js?v=axes-bidirectional-lines-6",
