@@ -1,13 +1,13 @@
 /* Offline application shell cache. Bump CACHE_VERSION when app assets change. */
 "use strict";
 
-const CACHE_VERSION = "simulation-lab-shell-v28-library-toast-clear";
+const CACHE_VERSION = "simulation-lab-shell-v29-landscape-side-by-side-test";
 const APP_SHELL = [
   "./",
   "./index.html",
   "./manifest.json",
   "./styles.css?v=joystick-edge-1",
-  "./manual-controls.css?v=library-toast-clear-3",
+  "./manual-controls.css?v=landscape-side-by-side-test-1",
   "./js/viewport.js?v=landscape-layout-1",
   "./js/vendor/three.min.js?v=three-0.160.0-local",
   "./js/axes.js?v=axes-bidirectional-lines-6",
