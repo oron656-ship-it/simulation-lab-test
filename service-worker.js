@@ -1,7 +1,7 @@
 /* Offline application shell cache. Bump CACHE_VERSION when app assets change. */
 "use strict";
 
-const CACHE_VERSION = "simulation-lab-shell-v25-pinch-hit-area";
+const CACHE_VERSION = "simulation-lab-shell-v26-ios-native-pinch";
 const APP_SHELL = [
   "./",
   "./index.html",
@@ -11,7 +11,7 @@ const APP_SHELL = [
   "./js/viewport.js?v=landscape-layout-1",
   "./js/vendor/three.min.js?v=three-0.160.0-local",
   "./js/axes.js?v=axes-bidirectional-lines-6",
-  "./js/camera.js?v=workspace-pinch-2",
+  "./js/camera.js?v=ios-native-pinch-3",
   "./js/scene.js?v=focus-components-2",
   "./js/ui.js?v=rotation-9",
   "./js/storage.js?v=safari-idb-save-2",
