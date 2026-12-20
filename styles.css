@@ -20,6 +20,9 @@ html, body {
 }
 /* Reserve the real navigation height so the 3D viewport never sits underneath it. */
 #workspace {
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
   position: absolute;
   top: 0;
   left: 0;
@@ -43,6 +46,7 @@ html, body {
   white-space: nowrap;
 }
 #workspace canvas {
+  touch-action: none;
   position: absolute; inset: 0; display: block;
   width: 100% !important; height: 100% !important;
   max-width: none; max-height: none; z-index: 0;
