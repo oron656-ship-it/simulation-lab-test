@@ -118,7 +118,15 @@
     // Listen at the full workspace so a second finger can start outside the canvas
     // when an overlay or browser hit-testing changes the original event target.
     function isCameraGestureSurface(event) {
-      return event.target === canvas || event.target === workspace;
+      const targetElement = event.target instanceof Element ? event.target : null;
+      if (!targetElement || !workspace.contains(targetElement)) return false;
+      // Do not hijack touches that begin on actual controls or draggable overlays.
+      if (targetElement.closest(
+        "button, input, select, textarea, a, [role='button'], " +
+        "#camera-joystick-controls, #component-library, #manual-controls, " +
+        "[data-no-camera-gesture]"
+      )) return false;
+      return true;
     }
 
     function onWorkspacePointerDown(event) {
