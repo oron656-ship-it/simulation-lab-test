@@ -6,8 +6,8 @@
   <meta name="theme-color" content="#0b0f14">
   <meta name="description" content="סביבת עבודה תלת־ממדית וסימולציות הנדסיות">
   <link rel="manifest" href="manifest.json">
-  <link rel="stylesheet" href="styles.css?v=camera-joystick-2">
-  <link rel="stylesheet" href="manual-controls.css?v=right-side-layout-1">
+  <link rel="stylesheet" href="styles.css?v=landscape-layout-1">
+  <link rel="stylesheet" href="manual-controls.css?v=landscape-layout-1">
   <title>מעבדת ההדמיות – בדיקה</title>
   <style>
     #error-panel {
@@ -137,7 +137,7 @@
   <div id="error-panel" role="alert"></div>
   <main id="workspace">
     <h1>מעבדת ההדמיות – בדיקה</h1>
-    <p id="build-version" style="position:fixed;top:env(safe-area-inset-top, 8px);right:8px;z-index:9999;margin:0;padding:5px 9px;border:1px solid #4ade80;border-radius:8px;background:#10251a;color:#86efac;font:12px/1.4 sans-serif;pointer-events:none;">גרסת מצלמה: JOYSTICK-1</p>
+    <p id="build-version" aria-label="גרסת מצלמה">גרסת מצלמה: JOYSTICK-1</p>
     <button type="button" id="rotation-toggle" aria-label="עצור את סיבוב הקובייה" aria-pressed="false">עצור סיבוב</button>
     <button type="button" id="balance-toggle">איזון הקובייה</button>
   </main>
@@ -147,10 +147,10 @@
     <button type="button" aria-pressed="false">רכיבים</button>
     <button type="button" aria-pressed="false">הגדרות</button>
   </nav>
-  <script src="js/viewport.js?v=safari-visible-layout-1"></script>
+  <script src="js/viewport.js?v=landscape-layout-1"></script>
   <script src="js/vendor/three.min.js?v=three-0.160.0-local"></script>
   <script src="js/axes.js?v=axes-bidirectional-lines-6"></script>
-  <script src="js/camera.js?v=camera-joystick-2"></script>
+  <script src="js/camera.js?v=landscape-layout-1"></script>
   <script src="js/scene.js?v=focus-components-2"></script>
   <script src="js/ui.js?v=rotation-9"></script>
   <script src="js/storage.js?v=safari-idb-save-2"></script>
