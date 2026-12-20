@@ -269,3 +269,75 @@
 }
 
 /* END: manual-controls.css right-side layout */
+
+
+/* Landscape workspace: keep the library and manual dock visible side by side. */
+@media (orientation: landscape) {
+  #workspace #component-library {
+    top: 10px !important;
+    left: 10px !important;
+    right: auto !important;
+    bottom: calc(70px + env(safe-area-inset-bottom, 0px)) !important;
+    width: min(34vw, 320px) !important;
+    max-height: none !important;
+    overflow-y: auto !important;
+    padding: 10px !important;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  #workspace #component-library .component-library-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 7px;
+  }
+
+  #manual-control-dock {
+    top: 10px !important;
+    right: 10px !important;
+    left: auto !important;
+    bottom: calc(70px + env(safe-area-inset-bottom, 0px)) !important;
+    width: min(56vw, 540px) !important;
+    max-height: none !important;
+    height: auto !important;
+    overflow-y: auto !important;
+    padding: 9px !important;
+    margin: 0 !important;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .manual-dock-layout {
+    grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr) !important;
+    gap: 8px !important;
+  }
+
+  .manual-dock-title {
+    flex-wrap: wrap;
+    gap: 5px;
+  }
+
+  .manual-dock-title strong { font-size: 13px; }
+  .manual-dock-title span { font-size: 11px; }
+  #manual-control-dock .manual-control-group { margin-bottom: 4px !important; }
+  #manual-control-dock .manual-control-group > strong { font-size: 11px; }
+  #manual-control-dock .manual-button-row { gap: 4px; }
+  #manual-control-dock .manual-button-row button { min-height: 27px !important; font-size: 12px; }
+  #manual-control-dock .manual-dpad { grid-template-rows: repeat(3, 27px) !important; }
+  #manual-control-dock .manual-dpad button { font-size: 14px; }
+  #manual-control-dock .manual-scale { margin-top: 4px !important; }
+  #manual-dock-status { font-size: 10px !important; }
+}
+
+/* Short landscape screens: reduce spacing without hiding any control groups. */
+@media (orientation: landscape) and (max-height: 430px) {
+  #workspace #component-library,
+  #manual-control-dock {
+    top: 6px !important;
+    bottom: calc(62px + env(safe-area-inset-bottom, 0px)) !important;
+    padding: 7px !important;
+  }
+  #manual-control-dock .manual-dock-title { margin-bottom: 3px !important; }
+  #manual-control-dock .manual-dock-actions { gap: 3px; margin-bottom: 4px; }
+  #manual-control-dock .manual-delete-button { min-height: 30px !important; }
+  #manual-control-dock .manual-dpad { grid-template-rows: repeat(3, 24px) !important; }
+  #manual-control-dock .manual-button-row button { min-height: 24px !important; padding: 2px !important; }
+}
