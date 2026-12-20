@@ -297,10 +297,12 @@
       });
       return saveQueue.then(function () {
         status.textContent = "השמירה המקומית הושלמה.";
+        if (selected) dockStatus.textContent = "השמירה המקומית הושלמה.";
         return true;
       }).catch(function (error) {
         console.error("Local project save failed:", error);
         status.textContent = "השמירה המקומית נכשלה: " + (error.message || "שגיאה");
+        if (selected) dockStatus.textContent = status.textContent;
         return false;
       });
     }
@@ -1175,6 +1177,8 @@
         selectObject(object);
         if (typeof sceneApi.focusOn === "function") sceneApi.focusOn(object);
         // Persist newly created components immediately instead of waiting for the debounce.
+        status.textContent = "שומר את הפרויקט...";
+        if (selected) dockStatus.textContent = "שומר את הפרויקט...";
         persistNow();
         refreshComponentManager();
       });
