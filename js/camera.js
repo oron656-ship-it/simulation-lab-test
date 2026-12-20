@@ -1,4 +1,4 @@
-/* Camera controller: orbit, touch gestures, view state and reset. */
+/* Camera controller: orbit, touch gestures, view state, reset and joystick navigation. */
 (function () {
   "use strict";
 
@@ -20,7 +20,6 @@
     let previousX = 0;
     let previousY = 0;
     let previousDistance = 0;
-    // Prevent a pinch gesture from becoming an accidental one-finger orbit.
     let wasPinching = false;
 
     function updateCamera() {
@@ -65,28 +64,19 @@
       } else if (pointers.size === 2) {
         wasPinching = true;
         const points = Array.from(pointers.values());
-        previousDistance = Math.hypot(
-          points[0].x - points[1].x,
-          points[0].y - points[1].y
-        );
+        previousDistance = Math.hypot(points[0].x - points[1].x, points[0].y - points[1].y);
       }
       try { canvas.setPointerCapture(event.pointerId); } catch (error) {}
     }
 
     function onPointerMove(event) {
       if (window.__simulationComponentDragging) return;
-      if (
-        window.SimulationComponents &&
-        window.SimulationComponents.isDragging &&
-        window.SimulationComponents.isDragging()
-      ) return;
+      if (window.SimulationComponents && window.SimulationComponents.isDragging &&
+          window.SimulationComponents.isDragging()) return;
       if (!pointers.has(event.pointerId)) return;
-
       pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
 
       if (pointers.size === 1) {
-        // After a pinch, ignore the remaining finger until all fingers are lifted.
-        // This avoids a stale pointer delta suddenly changing the camera elevation.
         if (wasPinching) {
           previousX = event.clientX;
           previousY = event.clientY;
@@ -99,10 +89,7 @@
         updateCamera();
       } else if (pointers.size === 2) {
         const points = Array.from(pointers.values());
-        const distance = Math.hypot(
-          points[0].x - points[1].x,
-          points[0].y - points[1].y
-        );
+        const distance = Math.hypot(points[0].x - points[1].x, points[0].y - points[1].y);
         if (previousDistance > 0 && distance > 0) {
           radius *= previousDistance / distance;
           updateCamera();
@@ -130,9 +117,161 @@
     canvas.addEventListener("pointercancel", onPointerUp);
     window.addEventListener("resize", scheduleResize);
     window.addEventListener("orientationchange", scheduleResize);
-    if (window.visualViewport) {
-      window.visualViewport.addEventListener("resize", scheduleResize, { passive: true });
+    if (window.visualViewport) window.visualViewport.addEventListener("resize", scheduleResize, { passive: true });
+
+    // A separate joystick overlay keeps camera gestures and component controls independent.
+    const joystickRoot = document.createElement("section");
+    joystickRoot.id = "camera-joystick-controls";
+    joystickRoot.setAttribute("aria-label", "שליטה במצלמה");
+    joystickRoot.innerHTML =
+      '<button type="button" id="camera-joystick-toggle" aria-expanded="false">הצג ג\'ויסטיק</button>' +
+      '<div id="camera-joystick-panel" hidden>' +
+        '<div id="camera-joystick-drag" aria-label="גרור כדי להזיז את הג\'ויסטיק">גרור להזזה</div>' +
+        '<div id="camera-joystick-pad" role="application" aria-label="ג\'ויסטיק: ימינה ושמאלה לסיבוב, קדימה ואחורה לתנועה">' +
+          '<div id="camera-joystick-thumb"></div>' +
+        '</div>' +
+        '<button type="button" id="camera-joystick-reset">איפוס מצלמה</button>' +
+      '</div>';
+    workspace.appendChild(joystickRoot);
+
+    const joystickToggle = joystickRoot.querySelector("#camera-joystick-toggle");
+    const joystickPanel = joystickRoot.querySelector("#camera-joystick-panel");
+    const joystickPad = joystickRoot.querySelector("#camera-joystick-pad");
+    const joystickThumb = joystickRoot.querySelector("#camera-joystick-thumb");
+    const joystickDrag = joystickRoot.querySelector("#camera-joystick-drag");
+    const joystickReset = joystickRoot.querySelector("#camera-joystick-reset");
+    let joystickPointerId = null;
+    let joystickX = 0;
+    let joystickY = 0;
+    let joystickFrame = 0;
+    let joystickLastTime = 0;
+    let dragPointerId = null;
+    let dragOffsetX = 0;
+    let dragOffsetY = 0;
+
+    function stopJoystick() {
+      joystickPointerId = null;
+      joystickX = 0;
+      joystickY = 0;
+      joystickLastTime = 0;
+      if (joystickFrame) window.cancelAnimationFrame(joystickFrame);
+      joystickFrame = 0;
+      joystickThumb.style.transform = "translate(0px, 0px)";
     }
+
+    function joystickTick(time) {
+      joystickFrame = 0;
+      if (joystickPointerId === null || document.visibilityState === "hidden") return;
+      const delta = joystickLastTime ? Math.min((time - joystickLastTime) / 1000, 0.05) : 0;
+      joystickLastTime = time;
+
+      // Horizontal input rotates the view; vertical input moves the camera target.
+      theta -= joystickX * 1.9 * delta;
+      const forward = -joystickY * 3.2 * delta;
+      target.x += -Math.sin(theta) * forward;
+      target.z += -Math.cos(theta) * forward;
+      if (joystickX !== 0 || joystickY !== 0) updateCamera();
+      joystickFrame = window.requestAnimationFrame(joystickTick);
+    }
+
+    function updateJoystickPosition(event) {
+      const rect = joystickPad.getBoundingClientRect();
+      const centerX = rect.left + rect.width / 2;
+      const centerY = rect.top + rect.height / 2;
+      const maxRadius = Math.max(1, rect.width * 0.34);
+      let dx = event.clientX - centerX;
+      let dy = event.clientY - centerY;
+      const distance = Math.hypot(dx, dy);
+      if (distance > maxRadius) {
+        dx = dx / distance * maxRadius;
+        dy = dy / distance * maxRadius;
+      }
+      joystickX = dx / maxRadius;
+      joystickY = dy / maxRadius;
+      joystickThumb.style.transform = "translate(" + dx + "px, " + dy + "px)";
+    }
+
+    function onJoystickDown(event) {
+      if (event.button !== undefined && event.button !== 0) return;
+      event.preventDefault();
+      event.stopPropagation();
+      joystickPointerId = event.pointerId;
+      try { joystickPad.setPointerCapture(event.pointerId); } catch (error) {}
+      updateJoystickPosition(event);
+      if (!joystickFrame) joystickFrame = window.requestAnimationFrame(joystickTick);
+    }
+
+    function onJoystickMove(event) {
+      if (event.pointerId !== joystickPointerId) return;
+      event.preventDefault();
+      event.stopPropagation();
+      updateJoystickPosition(event);
+    }
+
+    function onJoystickUp(event) {
+      if (event.pointerId !== joystickPointerId) return;
+      event.preventDefault();
+      event.stopPropagation();
+      stopJoystick();
+    }
+
+    function onToggleJoystick() {
+      const show = joystickPanel.hidden;
+      joystickPanel.hidden = !show;
+      joystickToggle.textContent = show ? "הסתר ג\'ויסטיק" : "הצג ג\'ויסטיק";
+      joystickToggle.setAttribute("aria-expanded", String(show));
+      if (!show) stopJoystick();
+    }
+
+    function onDragStart(event) {
+      if (event.button !== undefined && event.button !== 0) return;
+      event.preventDefault();
+      event.stopPropagation();
+      dragPointerId = event.pointerId;
+      const rect = joystickRoot.getBoundingClientRect();
+      dragOffsetX = event.clientX - rect.left;
+      dragOffsetY = event.clientY - rect.top;
+      try { joystickDrag.setPointerCapture(event.pointerId); } catch (error) {}
+    }
+
+    function onDragMove(event) {
+      if (event.pointerId !== dragPointerId) return;
+      event.preventDefault();
+      const bounds = workspace.getBoundingClientRect();
+      const rootRect = joystickRoot.getBoundingClientRect();
+      const left = Math.max(8, Math.min(bounds.width - rootRect.width - 8, event.clientX - bounds.left - dragOffsetX));
+      const top = Math.max(8, Math.min(bounds.height - rootRect.height - 76, event.clientY - bounds.top - dragOffsetY));
+      joystickRoot.style.left = left + "px";
+      joystickRoot.style.top = top + "px";
+      joystickRoot.style.right = "auto";
+      joystickRoot.style.bottom = "auto";
+    }
+
+    function onDragEnd(event) {
+      if (event.pointerId === dragPointerId) dragPointerId = null;
+    }
+
+    function onJoystickReset(event) {
+      event.preventDefault();
+      event.stopPropagation();
+      reset();
+    }
+
+    joystickToggle.addEventListener("click", onToggleJoystick);
+    joystickPad.addEventListener("pointerdown", onJoystickDown);
+    joystickPad.addEventListener("pointermove", onJoystickMove);
+    joystickPad.addEventListener("pointerup", onJoystickUp);
+    joystickPad.addEventListener("pointercancel", onJoystickUp);
+    joystickDrag.addEventListener("pointerdown", onDragStart);
+    joystickDrag.addEventListener("pointermove", onDragMove);
+    joystickDrag.addEventListener("pointerup", onDragEnd);
+    joystickDrag.addEventListener("pointercancel", onDragEnd);
+    joystickReset.addEventListener("click", onJoystickReset);
+
+    function onVisibilityChange() {
+      if (document.visibilityState === "hidden") stopJoystick();
+    }
+    document.addEventListener("visibilitychange", onVisibilityChange);
 
     function focusOn(object) {
       if (!object) return;
@@ -146,19 +285,12 @@
     }
 
     function getViewState() {
-      return {
-        target: target.toArray(),
-        theta: theta,
-        phi: phi,
-        radius: radius
-      };
+      return { target: target.toArray(), theta: theta, phi: phi, radius: radius };
     }
 
     function setViewState(state) {
       if (!state || typeof state !== "object") return;
-      if (Array.isArray(state.target) && state.target.length >= 3) {
-        target.fromArray(state.target);
-      }
+      if (Array.isArray(state.target) && state.target.length >= 3) target.fromArray(state.target);
       if (Number.isFinite(state.theta)) theta = state.theta;
       if (Number.isFinite(state.phi)) phi = state.phi;
       if (Number.isFinite(state.radius)) radius = state.radius;
@@ -171,6 +303,7 @@
       theta = Math.atan2(initialPosition.x, initialPosition.z);
       phi = Math.acos(initialPosition.y / initialPosition.length());
       updateCamera();
+      canvas.dispatchEvent(new CustomEvent("simulation:viewchange"));
     }
 
     resize();
@@ -185,11 +318,22 @@
       getViewState: getViewState,
       setViewState: setViewState,
       dispose: function () {
+        stopJoystick();
+        document.removeEventListener("visibilitychange", onVisibilityChange);
+        joystickToggle.removeEventListener("click", onToggleJoystick);
+        joystickPad.removeEventListener("pointerdown", onJoystickDown);
+        joystickPad.removeEventListener("pointermove", onJoystickMove);
+        joystickPad.removeEventListener("pointerup", onJoystickUp);
+        joystickPad.removeEventListener("pointercancel", onJoystickUp);
+        joystickDrag.removeEventListener("pointerdown", onDragStart);
+        joystickDrag.removeEventListener("pointermove", onDragMove);
+        joystickDrag.removeEventListener("pointerup", onDragEnd);
+        joystickDrag.removeEventListener("pointercancel", onDragEnd);
+        joystickReset.removeEventListener("click", onJoystickReset);
+        if (joystickRoot.parentNode) joystickRoot.parentNode.removeChild(joystickRoot);
         window.removeEventListener("resize", scheduleResize);
         window.removeEventListener("orientationchange", scheduleResize);
-        if (window.visualViewport) {
-          window.visualViewport.removeEventListener("resize", scheduleResize);
-        }
+        if (window.visualViewport) window.visualViewport.removeEventListener("resize", scheduleResize);
         if (resizeObserver) resizeObserver.disconnect();
         if (resizeFrame) window.cancelAnimationFrame(resizeFrame);
         canvas.removeEventListener("pointerdown", onPointerDown);
