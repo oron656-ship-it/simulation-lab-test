@@ -56,7 +56,7 @@
 #workspace #component-library {
   position: absolute !important;
   z-index: 60 !important;
-  top: calc(env(safe-area-inset-top, 0px) + 12px) !important;
+  top: calc(env(safe-area-inset-top, 0px) + 66px) !important;
   left: 12px !important;
   right: 12px !important;
   bottom: calc(86px + env(safe-area-inset-bottom, 0px)) !important;
@@ -237,7 +237,7 @@
 #balance-toggle {
   left: auto !important;
   right: 12px !important;
-  top: calc(env(safe-area-inset-top, 0px) + 64px) !important;
+  top: calc(env(safe-area-inset-top, 0px) + 118px) !important;
   transform: none !important;
 }
 
@@ -257,7 +257,7 @@
   #manual-control-dock {
     left: auto !important;
     right: 10px !important;
-    top: 110px !important;
+    top: 142px !important;
     bottom: calc(70px + env(safe-area-inset-bottom, 0px)) !important;
   }
   #workspace #component-library {
