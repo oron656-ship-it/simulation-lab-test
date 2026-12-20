@@ -56,7 +56,7 @@
 #workspace #component-library {
   position: absolute !important;
   z-index: 60 !important;
-  top: calc(env(safe-area-inset-top, 0px) + 66px) !important;
+  top: calc(env(safe-area-inset-top, 0px) + 12px) !important;
   left: 12px !important;
   right: 12px !important;
   bottom: calc(86px + env(safe-area-inset-bottom, 0px)) !important;
@@ -231,7 +231,7 @@
 #rotation-toggle {
   left: auto !important;
   right: 12px !important;
-  top: calc(env(safe-area-inset-top, 0px) + 12px) !important;
+  top: calc(env(safe-area-inset-top, 0px) + 66px) !important;
   transform: none !important;
 }
 #balance-toggle {
