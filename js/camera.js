@@ -50,6 +50,7 @@
         resizeFrame = window.requestAnimationFrame(function () {
           resizeFrame = 0;
           resize();
+          clampJoystickPosition();
         });
       });
     }
@@ -152,6 +153,23 @@
     let dragPointerId = null;
     let dragOffsetX = 0;
     let dragOffsetY = 0;
+    let joystickWasDragged = false;
+
+    function clampJoystickPosition() {
+      if (!joystickWasDragged) return;
+      const bounds = workspace.getBoundingClientRect();
+      const rootRect = joystickRoot.getBoundingClientRect();
+      const maxLeft = Math.max(8, bounds.width - rootRect.width - 8);
+      const maxTop = Math.max(8, bounds.height - rootRect.height - 8);
+      const currentLeft = Number.parseFloat(joystickRoot.style.left) || 8;
+      const currentTop = Number.parseFloat(joystickRoot.style.top) || 8;
+      const left = Math.min(maxLeft, Math.max(8, currentLeft));
+      const top = Math.min(maxTop, Math.max(8, currentTop));
+      joystickRoot.style.left = left + "px";
+      joystickRoot.style.top = top + "px";
+      joystickRoot.style.right = "auto";
+      joystickRoot.style.bottom = "auto";
+    }
 
     function stopJoystick() {
       joystickPointerId = null;
@@ -251,8 +269,13 @@
       event.preventDefault();
       const bounds = workspace.getBoundingClientRect();
       const rootRect = joystickRoot.getBoundingClientRect();
-      const left = Math.max(8, Math.min(bounds.width - rootRect.width - 8, event.clientX - bounds.left - dragOffsetX));
-      const top = Math.max(8, Math.min(bounds.height - rootRect.height - 76, event.clientY - bounds.top - dragOffsetY));
+      const maxLeft = Math.max(8, bounds.width - rootRect.width - 8);
+      const maxTop = Math.max(8, bounds.height - rootRect.height - 8);
+      const requestedLeft = event.clientX - bounds.left - dragOffsetX;
+      const requestedTop = event.clientY - bounds.top - dragOffsetY;
+      const left = Math.min(maxLeft, Math.max(8, requestedLeft));
+      const top = Math.min(maxTop, Math.max(8, requestedTop));
+      joystickWasDragged = true;
       joystickRoot.style.left = left + "px";
       joystickRoot.style.top = top + "px";
       joystickRoot.style.right = "auto";
