@@ -142,13 +142,19 @@ html.safari-browser-mode #bottom-nav button {
   bottom: calc(82px + env(safe-area-inset-bottom, 0px));
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
+  align-items: stretch;
   gap: 8px;
   direction: rtl;
+  width: max-content;
+  max-width: calc(100% - 16px);
   pointer-events: none;
 }
 #camera-joystick-controls button {
+  display: block;
+  width: 100%;
+  min-width: 0;
   min-height: 38px;
+  box-sizing: border-box;
   padding: 8px 12px;
   border: 1px solid #438bd4;
   border-radius: 11px;
@@ -161,6 +167,8 @@ html.safari-browser-mode #bottom-nav button {
 }
 #camera-joystick-panel {
   display: flex;
+  width: 100%;
+  min-width: 0;
   flex-direction: column;
   align-items: center;
   gap: 8px;
@@ -223,6 +231,7 @@ html.safari-browser-mode #bottom-nav button {
   #camera-joystick-controls {
     left: 12px;
     bottom: calc(72px + env(safe-area-inset-bottom, 0px));
+    max-width: calc(100% - 24px);
   }
 }
 
