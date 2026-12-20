@@ -1,7 +1,7 @@
 /* Offline application shell cache. Bump CACHE_VERSION when app assets change. */
 "use strict";
 
-const CACHE_VERSION = "simulation-lab-shell-v17-local-save-protection";
+const CACHE_VERSION = "simulation-lab-shell-v18-user-approved-updates";
 const APP_SHELL = [
   "./",
   "./index.html",
@@ -17,7 +17,8 @@ const APP_SHELL = [
   "./js/storage.js?v=safari-idb-save-2",
   "./js/connectors.js?v=connector-graph-1",
   "./js/components.js?v=local-save-protection-1",
-  "./js/main.js?v=local-storage-autosave-1"
+  "./js/main.js?v=local-storage-autosave-1",
+  "./js/register-sw.js?v=user-approved-update-1"
 ];
 
 self.addEventListener("install", function (event) {
@@ -27,8 +28,14 @@ self.addEventListener("install", function (event) {
     // Install the complete same-origin application shell before activating.
     await cache.addAll(APP_SHELL);
 
-    await self.skipWaiting();
+    // Wait for explicit user approval before activating an update.
   })());
+});
+
+self.addEventListener("message", function (event) {
+  if (event.data && event.data.type === "SKIP_WAITING") {
+    self.skipWaiting();
+  }
 });
 
 self.addEventListener("activate", function (event) {
