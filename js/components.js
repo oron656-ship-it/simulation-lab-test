@@ -152,7 +152,7 @@
         return '<button type="button" class="component-card" data-component="' + item.id + '">' +
           '<span class="component-card-icon" aria-hidden="true">' + ({ tank: "▤", pipe: "━", valve: "◉", pump: "⚙" }[item.id]) + '</span>' +
           '<span><strong>' + item.name + '</strong><small>' + item.description + '</small></span></button>';
-      }).join("") + '</div><p id="component-library-status" role="status">עדיין לא נוספו רכיבים.</p>';
+      }).join("") + '</div><p id="component-library-status" role="status">טוען את הפרויקט השמור...</p>';
     workspace.appendChild(panel);
 
     const manager = document.createElement("section");
@@ -239,6 +239,7 @@
     let transformSpace = "local";
     const STORAGE_PROJECT_ID = "simulation-lab-default-project";
     let storageReady = false;
+    let storageFailed = false;
     let saveRequestedWhileLoading = false;
     let saveTimer = null;
     let saveQueue = Promise.resolve();
@@ -294,7 +295,10 @@
           skipBackup: !!(saveOptions && saveOptions.skipBackup)
         });
       });
-      return saveQueue.then(function () { return true; }).catch(function (error) {
+      return saveQueue.then(function () {
+        status.textContent = "השמירה המקומית הושלמה.";
+        return true;
+      }).catch(function (error) {
         console.error("Local project save failed:", error);
         status.textContent = "השמירה המקומית נכשלה: " + (error.message || "שגיאה");
         return false;
@@ -362,8 +366,8 @@
 
     async function restoreLocalProject() {
       if (!window.SimulationStorage) {
-        storageReady = true;
-        status.textContent = "מערכת השמירה המקומית לא נטענה.";
+        storageFailed = true;
+        status.textContent = "מערכת השמירה המקומית לא נטענה. היצירה נעולה כדי למנוע אובדן נתונים.";
         return;
       }
       try {
@@ -381,8 +385,8 @@
             return backup && validateProjectData(backup.data).valid;
           });
           if (!validBackup) {
-            storageReady = true;
-            status.textContent = "השמירה הקיימת אינה תקינה ולא נמצאה גרסת שחזור תקינה. הנתונים המקוריים נשמרו ללא שינוי.";
+            storageFailed = true;
+            status.textContent = "השמירה הקיימת אינה תקינה ולא נמצאה גרסת שחזור תקינה. הנתונים המקוריים נשמרו ללא שינוי; היצירה נעולה כדי למנוע דריסה.";
             return;
           }
           data = validBackup.data;
@@ -456,10 +460,10 @@
         }
         flushSaveRequestedWhileLoading();
       } catch (error) {
-        storageReady = true;
-        status.textContent = "לא ניתן לטעון שמירה מקומית: " + (error.message || "שגיאה");
+        storageFailed = true;
+        status.textContent = "לא ניתן לטעון את הפרויקט השמור: " + (error.message || "שגיאה") + ". היצירה נעולה כדי למנוע דריסת נתונים.";
         console.error("Local project restore failed:", error);
-        flushSaveRequestedWhileLoading();
+        // Never save an empty scene after a failed restore; preserve the existing database record.
       }
     }
 
@@ -1146,6 +1150,12 @@
 
     panel.querySelectorAll("[data-component]").forEach(function (button) {
       button.addEventListener("click", function () {
+        if (!storageReady) {
+          status.textContent = storageFailed
+            ? "השמירה המקומית אינה זמינה. לא ניתן ליצור רכיבים עד לפתרון התקלה."
+            : "הפרויקט עדיין נטען. המתן לסיום טעינת השמירה לפני יצירת רכיבים.";
+          return;
+        }
         const type = button.getAttribute("data-component");
         const object = createComponent(type, window.THREE);
         count += 1;
