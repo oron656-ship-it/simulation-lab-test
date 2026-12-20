@@ -186,8 +186,16 @@
         dx = dx / distance * maxRadius;
         dy = dy / distance * maxRadius;
       }
-      joystickX = dx / maxRadius;
-      joystickY = dy / maxRadius;
+      // Ignore tiny finger drift independently on each axis.
+      const normalizedX = dx / maxRadius;
+      const normalizedY = dy / maxRadius;
+      const deadZone = 0.14;
+      joystickX = Math.abs(normalizedX) < deadZone
+        ? 0
+        : Math.sign(normalizedX) * (Math.abs(normalizedX) - deadZone) / (1 - deadZone);
+      joystickY = Math.abs(normalizedY) < deadZone
+        ? 0
+        : Math.sign(normalizedY) * (Math.abs(normalizedY) - deadZone) / (1 - deadZone);
       joystickThumb.style.transform = "translate(" + dx + "px, " + dy + "px)";
     }
 
