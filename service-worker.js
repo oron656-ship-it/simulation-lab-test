@@ -1,17 +1,17 @@
 /* Offline application shell cache. Bump CACHE_VERSION when app assets change. */
 "use strict";
 
-const CACHE_VERSION = "simulation-lab-shell-v19-camera-joystick";
+const CACHE_VERSION = "simulation-lab-shell-v20-camera-joystick-fix";
 const APP_SHELL = [
   "./",
   "./index.html",
   "./manifest.json",
-  "./styles.css?v=camera-joystick-1",
+  "./styles.css?v=camera-joystick-2",
   "./manual-controls.css?v=right-side-layout-1",
   "./js/viewport.js?v=safari-visible-layout-1",
   "./js/vendor/three.min.js?v=three-0.160.0-local",
   "./js/axes.js?v=axes-bidirectional-lines-6",
-  "./js/camera.js?v=camera-joystick-1",
+  "./js/camera.js?v=camera-joystick-2",
   "./js/scene.js?v=focus-components-2",
   "./js/ui.js?v=rotation-9",
   "./js/storage.js?v=safari-idb-save-2",
@@ -78,7 +78,7 @@ self.addEventListener("fetch", function (event) {
         return response;
       }).catch(async function () {
         return (await caches.match(request)) ||
-          (await caches.match(new URL("./js/camera.js?v=camera-joystick-1", self.registration.scope).href)) ||
+          (await caches.match(new URL("./js/camera.js?v=camera-joystick-2", self.registration.scope).href)) ||
           new Response("קובץ המצלמה אינו זמין כרגע.", {
             status: 503, headers: { "Content-Type": "text/plain; charset=utf-8" }
           });
