@@ -187,11 +187,12 @@
       const delta = joystickLastTime ? Math.min((time - joystickLastTime) / 1000, 0.05) : 0;
       joystickLastTime = time;
 
-      // Horizontal input rotates the view; vertical input moves the camera target.
-      theta -= joystickX * 1.9 * delta;
+      // Horizontal input strafes sideways without rotating the camera.
+      // Vertical input moves forward and backward relative to the current view.
+      const sideways = joystickX * 3.2 * delta;
       const forward = -joystickY * 3.2 * delta;
-      target.x += -Math.sin(theta) * forward;
-      target.z += -Math.cos(theta) * forward;
+      target.x += Math.cos(theta) * sideways - Math.sin(theta) * forward;
+      target.z += -Math.sin(theta) * sideways - Math.cos(theta) * forward;
       if (joystickX !== 0 || joystickY !== 0) updateCamera();
       joystickFrame = window.requestAnimationFrame(joystickTick);
     }
